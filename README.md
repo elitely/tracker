@@ -1,3 +1,17 @@
+# Life Tracker V3.2.3 — Compact workspace
+
+The sidebar footer is reduced to one Workspace button. It opens an in-app window with Export & backup, Archived trackers, Syncthing sync, installation (when not already installed), and local-storage/version information. A small live status dot remains on the Workspace button, with a short label when reconnection, conflict review or a sync error needs attention. The main-panel reconnect button remains available when needed. Use the back arrow in the Export, Archived trackers or Syncthing window to return to Workspace.
+
+## Upgrade
+
+Export a JSON backup on each device first. Extract the update ZIP, then replace index.html, sync.js and sw.js together in the same GitHub Pages repository and URL. README.md is optional. Wait for deployment, then reopen or refresh the PWA online. Verify V3.2.3 in the sidebar brand or Workspace window. Do not clear storage, uninstall, unlink your folder, change URLs or delete revision files.
+
+Existing tracker data formats, saved folder handles, revision history, permissions, and merge logic are unchanged from V3.2.2. The new Workspace window permits background sync, just like the existing Syncthing window. Editing/export/backup dialogs still pause incoming merge operations as before. Installation is offered only when the app has not already been installed in the active session.
+
+Validation: JavaScript syntax, sidebar structure, simulated Workspace navigation, status changes, folder permission recovery, and installation visibility passed. The actual desktop/mobile visual rendering and PWA upgrade on Android were not verified in a live browser in this environment.
+
+---
+
 # Life Tracker V3.2.2 — Android folder reconnection
 
 ## Updating from V3.1, V3.2 or V3.2.1
