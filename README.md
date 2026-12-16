@@ -1,33 +1,32 @@
-# Life Tracker 3.1 — Syncthing edition
+# Life Tracker V3.2 — Syncthing Recovery Edition
 
-No Google OAuth, Drive API, account, database or cloud-data backend. GitHub Pages hosts only the app. Syncthing transfers private JSON files between your devices. Local records save immediately, independently of the network or linked folder.
+## Upgrade safely from V3.1
 
-## 1. Back up first
-In your old Life Tracker choose **Export & backup → JSON backup**. Store this file outside the website repository. If updating an already hosted V3 app on the exact same URL/origin, the old local browser data should remain available; still back up first. Use a dedicated GitHub Pages hostname/origin if possible: browser localStorage is shared by apps on the same origin.
+1. Stop editing on both devices. Export a JSON backup from each device (Export & backup → JSON backup). Keep these outside the shared Syncthing folder. Keep both if they contain different records. Never upload personal JSON data to GitHub.
+2. Extract the V3.2 ZIP. Upload the contents to the **same GitHub repository and branch** used by V3.1, replacing the application files. In particular, replace index.html, sync.js and sw.js together. Keep the same GitHub Pages URL; this preserves local browser storage and the saved folder handle when available.
+3. After GitHub Pages deploys, open the site online on each device. Close/reopen or refresh again to activate the new service worker. The sidebar displays V3.2. Do not clear browser site data or uninstall the app to force the update. Once the new version is loaded, it can work offline. Use V3.2 on both devices before resuming edits.
+4. If necessary, open Syncthing sync and grant folder access again. Wait until Syncthing is up to date, then Check / save now. Missing historical parent files no longer make the entire folder unreadable.
 
-## 2. Publish on GitHub Pages (one time)
-1. Create a repository named `life-tracker` (public is the simplest for free Pages hosting).
-2. Extract the ZIP. Upload all files from its root, including `index.html`, `sync.js`, `sw.js`, `manifest.webmanifest`, the two PNG icons, and `.nojekyll`. Do **not** upload any personal JSON backup or your Syncthing folder.
-3. Go to Settings → Pages → Build and deployment → Deploy from a branch. Select `main` and `/ (root)`, then Save. Enable Enforce HTTPS if available.
-4. Open the actual Pages URL shown by GitHub, normally `https://YOUR-USERNAME.github.io/life-tracker/` (not the repository or raw-file URL).
-5. Load online once and reload. Confirm the app works, then turn off internet and reload to verify offline cache. The service worker caches all required application assets. When updating, replace all files together; close/reopen the app after visiting online. Cache eviction or clearing browser storage can remove offline availability and records.
+## If you deleted the revision files
 
-## 3. Set up Syncthing
-Create a dedicated shared subfolder, e.g. Windows `D:\Syncthing\LifeTrackerData` and Android `Internal storage/Documents/LifeTrackerData`. Configure Syncthing to share it between your devices (send & receive). Use a normal user-accessible subfolder, not an Android protected directory or Downloads root. Enable Syncthing file versioning if desired. Wait until the folder is up to date. Never put the app files or personal records in the public website repository's data path.
+1. Make sure the device you choose as the source contains all records you want to keep. Compare your independent backups. If the other device has unique changes, preserve those before continuing.
+2. On this source device, open Syncthing sync → Recover / reset from this device. Read the confirmation. This downloads a JSON backup, writes a separate recovery JSON backup in the linked folder, and creates a new full revision. It does not delete any existing revision files. Use the recovery action on **one device only** initially.
+3. Let Syncthing transfer the new files. On the other device, open Life Tracker V3.2 and select Check / save now. If a review is requested, download the received copy and compare it with your local backup. Choose Use received copy only if it contains the data you want, or Keep this device if you want the local data instead. Overlapping edits require review.
+4. Verify trackers, notes, daily entries and completed projects on both devices. Make a small test change on one, allow Syncthing to finish, and verify it arrives on the other. Then test offline use.
 
-## 4. Initialize on Windows
-Open the hosted app in current Chrome or Edge. Import your original JSON backup via Export & backup if needed. Select **Syncthing sync → Link Syncthing folder**, select the local data subfolder, and allow read/write. On an empty folder, the app writes its initial JSON revision. Wait until Syncthing transfers it to Android before linking the phone. Check / save now triggers an immediate folder check. When the folder is linked and access granted, the app checks on startup, focus, after edits (about 1 second), and every 12 seconds while visible. Use only one open Life Tracker tab/window per device.
+## What's changed
 
-## 5. Android installation
-Open the same HTTPS URL using an up-to-date Chrome for Android. Select Install Life Tracker in the sidebar or Chrome ⋮ → Add to Home screen / Install app. Open the installed PWA from the home screen. In Syncthing sync, link the Android copy of the shared folder (not the Windows path), grant access, and wait for the initial revision to load. If the device has no saved local data, the received revision loads automatically. If both copies already have data, choose **Use received copy** only if it is the intended desktop history, or keep your local copy if appropriate. Export a backup before choosing. Browser/Android file picker support and permission persistence vary; use a current Chrome, and use Grant access again when prompted. No website can bypass the permission prompt.
+- Missing revision references are listed by filename, but no longer automatically block synchronization.
+- Every new revision stores a full snapshot and its known ancestry. The app also attempts to retain the last common snapshot in local storage, subject to browser quota.
+- Three-way merging combines compatible changes when a common base is known and ancestry can be verified (e.g., separate tracker ticks, separate dates or separate notes). Conflicting edits to the same value or text, incompatible structural edits, or uncertain history require a choice; no blind last-write-wins.
+- Recovery/reset creates a backed-up full snapshot. If files are corrupt or still transferring, the app stops rather than ignoring them. Wait for transfer or move the corrupt file to a safe backup outside the shared folder before retrying. If needed, link a fresh shared folder after backing up both devices.
+- Optional automatic cleanup is OFF by default. Enable it in Syncthing sync → Automatically clean old history. It removes only verified ancestors older than 30 days, retaining at least 30 newest revisions and all independent heads. Syncthing propagates deletions. Keep separate JSON backups. Cleanup is not a hard cap; young revisions, independent histories and recovery backup files are retained.
+- No Google Drive or login; GitHub Pages hosts code only. Data remains local and in the linked folder. The private JSON data is not encrypted by Life Tracker. Folder access needs a supported browser and permission; manual import/export remains available. Automatic folder checks run while the app is open, and Syncthing handles transfer separately.
 
-## 6. Everyday use
-Use the tracker offline as normal. With folder permission it writes immutable JSON revision files with unique names; Syncthing sends them whenever the devices can connect. Incoming revisions are checked automatically while the app is open, even without internet. A clean device automatically imports a newer revision. An app closed or suspended by Android cannot reliably monitor folders. The status 'Folder up to date' only means the local folder check succeeded; verify transfer status in Syncthing. Wait for Syncthing to finish and the receiving app to load the changes before switching devices.
+## New installation
 
-Each revision includes all records (except workspace zoom, which stays device-specific), with parent IDs to detect diverging history. Do not delete or rename revisions; the app needs earlier files to detect conflicts. They accumulate over time. If both devices change records before receiving each other's updates, the app stops automatic import and shows a conflict in Syncthing sync. Download each copy and preserve backups; select the correct received copy or keep your device. This version does not automatically merge divergent records. Your unselected revisions remain in the folder. If parent files are still transferring, wait rather than resetting. The app uses only local file APIs; it does not talk to Syncthing's management API or require its API key.
+Create a GitHub repository, upload the application files at its root, enable Settings → Pages → Deploy from a branch → main → / (root), and open its HTTPS URL in Chrome. Install via Chrome's Install app / Add to Home screen option. Create a dedicated Syncthing shared folder, link it on the first device, let files transfer completely, then link it on the second device. Import any previous JSON backup on the source device first. Never upload the shared data folder to GitHub.
 
-## 7. Manual fallback
-If the browser cannot grant folder access, use Export & backup → JSON backup and move/save that file into the shared Syncthing folder with your file manager. Once transferred, on the other device choose Export & backup → Restore/import JSON backup and select it. Import replaces the current data; back it up first. You can also import a revision JSON (its data is extracted). This fallback is manual, not an automatic import. All other features (including notes-only export and Excel) still work offline. If linking is unavailable, fully automatic external file access requires a native Android app or another supported browser/device. No APK is included.
+## Testing
 
-## Security
-The app does not request any account access and has no built-in login. Your phone/computer lock protects access. JSON files contain your personal records in readable form; protect the shared folder and Syncthing device access. GitHub hosts public code only; keep your repository and deployment free of personal data. The hosted app itself has access to the folder you explicitly grant, so only install trusted code and updates. Do not clear site data without a backup.
+JavaScript syntax checks and simulated folder tests passed for independent edit merging, overlapping-edit conflict detection, missing ancestor recovery, empty-folder recovery/reset, unknown ancestry safety, and retention of 30 snapshots. Actual Chrome/Android file permissions, service worker installation/update, and Syncthing transfer were not tested in this environment.
