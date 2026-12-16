@@ -1,3 +1,7 @@
+# Life Tracker V3.2.1 — Mobile grid fix
+
+This patch fixes the sticky tracker-name column overlapping tick labels when scrolling horizontally. The sync engine, storage schema and file formats are unchanged. Back up your data, upload index.html and sw.js together to the existing GitHub Pages repository, then open online and refresh/reopen. Check the sidebar for V3.2.1. Do not clear site storage.
+
 # Life Tracker V3.2 — Syncthing Recovery Edition
 
 ## Upgrade safely from V3.1
