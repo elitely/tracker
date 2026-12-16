@@ -1,6 +1,27 @@
-# Life Tracker V3.2.1 — Mobile grid fix
+# Life Tracker V3.2.2 — Android folder reconnection
 
-This patch fixes the sticky tracker-name column overlapping tick labels when scrolling horizontally. The sync engine, storage schema and file formats are unchanged. Back up your data, upload index.html and sw.js together to the existing GitHub Pages repository, then open online and refresh/reopen. Check the sidebar for V3.2.1. Do not clear site storage.
+## Updating from V3.1, V3.2 or V3.2.1
+
+1. Export a separate JSON backup on **each** device (Export & backup → JSON backup). Keep those backups outside the Syncthing folder and never upload them to GitHub.
+2. Extract the update ZIP and upload **index.html, sync.js and sw.js together** (README.md is optional) to the same GitHub Pages repository, branch and folder. The full ZIP also contains the manifest, app icons and .nojekyll for a fresh installation. Do not change your GitHub Pages URL.
+3. Wait for GitHub Pages to finish deploying. Open the app online on each device, then close and reopen or refresh it again. Confirm **Version 3.2.2** in the sidebar. Do not clear site data, uninstall the app or delete revision files.
+4. If Android has paused access, tap **Reconnect folder** in the tracker toolbar or sidebar. Chrome may show a read/write permission prompt. If it offers **Allow on every visit**, choose it. If permission is denied or the remembered folder cannot be accessed, tap **Reselect sync folder** and select the exact same Syncthing folder. Confirm reconnecting to that folder.
+5. Wait until Life Tracker reports the folder is up to date. Syncthing still needs to finish transferring the revision files independently. If the app requests a conflict review, compare the local and received records before selecting a copy.
+6. Make a small test edit, let Syncthing transfer the change, and verify the edit on the other device.
+
+## Android permission behavior
+
+A PWA cannot grant itself permission to access an Android folder. Chrome/device policy determines whether access is retained between sessions. Life Tracker remembers the folder in IndexedDB, checks permissions when returning to the app, and never launches a permission prompt in the background. The explicit Reconnect and Check / save now buttons request access directly from a tap; once granted, automatic folder checks resume. If the browser offers only temporary access, a new tap may still be needed after a full close or revocation.
+
+Reselecting the same folder retains the existing merge baseline and history, including pending local changes. Linking a different folder remains a separate action. No data is automatically deleted or reset during reconnect. If the browser does not support external folder access, manual JSON export/import via Syncthing still works; importing replaces current records, so use independent backups first.
+
+Version labels and the service worker cache name are now consistent. The V3.2.1 mobile sticky-column fix and all V3.2 data and revision formats remain intact. No Google Drive or login is added.
+
+## V3.2.2 validation
+
+JavaScript syntax checks and simulated folder-permission tests passed for permission suspended at startup, direct-gesture reconnect, denied access with unsynced local notes, same-folder reselect preserving the revision ancestry, Check / save now, and local edits while permission is paused. This environment could not run a real Chromium executable; Android-specific permission persistence, actual file-picker behavior, and PWA offline/update behavior still need to be verified on your device.
+
+--- 
 
 # Life Tracker V3.2 — Syncthing Recovery Edition
 
