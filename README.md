@@ -1,3 +1,14 @@
+# Life Tracker 4.0 — Task Management
+
+Upgrade **every device to 4.0 before creating tasks or resuming Syncthing**. Older versions do not understand task data and can discard it when synchronizing. Export independent full JSON backups on both devices and pause synchronization during the upgrade. Upload index.html, tasks.js, sync.js and sw.js to the same GitHub Pages repository root. Reopen online, refresh until Version 4.0 is visible in Workspace, and then resume synchronization. Do not clear browser storage or delete revision files. Existing tracker data and folder handles are retained.
+
+Select Tasks in the sidebar. Quick capture goes into Inbox or the currently selected custom list; use New task to set dates, priority, status, tags, notes, repeat and subtasks. Completing a recurring task creates its next occurrence, based on completion or a later scheduled due date. Reopening a completed occurrence does not delete the next occurrence. Switch between list and status board; change status in task details. Task export supports XLSX, CSV, TXT, Markdown and task-only JSON. Use Workspace > Export & backup > JSON for a restorable full backup including trackers and tasks. Task-only JSON is an export, not a full restore file. Existing tracker-specific exports remain tracker-specific. No scheduled notifications or drag-and-drop board moves are implemented.
+
+Offline assets include tasks.js. Actual installed Android PWA and live Syncthing synchronization require device verification.
+
+
+---
+
 # Life Tracker V3.2.3 — Compact workspace
 
 The sidebar footer is reduced to one Workspace button. It opens an in-app window with Export & backup, Archived trackers, Syncthing sync, installation (when not already installed), and local-storage/version information. A small live status dot remains on the Workspace button, with a short label when reconnection, conflict review or a sync error needs attention. The main-panel reconnect button remains available when needed. Use the back arrow in the Export, Archived trackers or Syncthing window to return to Workspace.

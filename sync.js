@@ -27,7 +27,7 @@ function workspaceDialog(){
  <button class="workspace-option" data-act="file-sync-settings"><span class="workspace-option-icon" aria-hidden="true">⇄</span><span class="workspace-option-copy"><span class="workspace-option-title">Syncthing sync</span><span class="sync-indicator" id="sync-indicator" data-state="${esc(kind)}" role="status">${esc(status)}</span></span><span class="workspace-chevron" aria-hidden="true">›</span></button>
  <button id="file-reconnect-side" class="primary sync-reconnect hidden" data-act="file-reconnect">Reconnect folder</button>
  <button class="workspace-option install-link ${installed?'hidden':''}" id="install-btn" data-act="install-app"><span class="workspace-option-icon" aria-hidden="true">↓</span><span class="workspace-option-copy"><span class="workspace-option-title">Install Life Tracker</span></span><span class="workspace-chevron" aria-hidden="true">›</span></button>
- <div class="workspace-info"><span><span class="local-dot">●</span> Local storage · Offline capable</span><span>Version 3.2.3</span></div>
+ <div class="workspace-info"><span><span class="local-dot">●</span> Local storage · Offline capable</span><span>Version 4.0</span></div>
  </div></div>`);
  renderAccessControls();
 }
@@ -106,7 +106,7 @@ async function cleanup(head,all){if(!meta.autoClean||!Array.isArray(head.ancesto
 function apply(data){let previous=state;state=normalize({...data,mainZoom:previous.mainZoom});suppress=true;try{if(!persist()){state=previous;throw Error('Unable to save received records locally.')}}finally{suppress=false}if(view.startsWith('type:')&&!state.types.some(t=>'type:'+t.id===view))view='all';render()}
 async function doSync(){if(busy||authorizing||!folder||accessState==='stale'||editorOpen())return;busy=true;try{if(!await permission())return;setStatus('Checking linked folder…');let local=snapshot(),{all,heads}=await scan();if(editorOpen()||!equal(local,snapshot()))return;
  if(!heads.length){if(meta.base){missingFiles=[meta.base];showConflict('The linked folder is empty or its last snapshot is missing. Wait for Syncthing, or use Recover / reset from this device to publish a fresh snapshot.',[]);return}if(!persist())throw Error('Cannot save local data.');let r=await publish(local,[],all);finish(r,all);return}
- let base=all.get(meta.base)?.state||meta.baseState, remote=heads[0], sameHeads=heads.every(h=>equal(h.state,remote.state));
+ let rawBase=all.get(meta.base)?.state||meta.baseState, base=rawBase?normalized(rawBase):null, remote=heads[0], sameHeads=heads.every(h=>equal(h.state,remote.state));
  if(sameHeads&&equal(local,remote.state)){if(heads.length>1){let r=await publish(local,heads.map(h=>h.rev),all);finish(r,all)}else{finish(remote,all);await cleanup(remote,all)}return}
  if(!meta.base){if(heads.length===1&&!localStorage.getItem(key)&&!localStorage.getItem(oldKey)&&!loadError){apply(remote.state);finish(remote,all);return}showConflict('First connection: received records differ from this device. Choose which copy to use.',heads);return}
  // Only auto-merge when the common base is known AND all candidate heads descend from it.
