@@ -27,7 +27,7 @@ function workspaceDialog(){
  <button class="workspace-option" data-act="file-sync-settings"><span class="workspace-option-icon" aria-hidden="true">⇄</span><span class="workspace-option-copy"><span class="workspace-option-title">Syncthing sync</span><span class="sync-indicator" id="sync-indicator" data-state="${esc(kind)}" role="status">${esc(status)}</span></span><span class="workspace-chevron" aria-hidden="true">›</span></button>
  <button id="file-reconnect-side" class="primary sync-reconnect hidden" data-act="file-reconnect">Reconnect folder</button>
  <button class="workspace-option install-link ${installed?'hidden':''}" id="install-btn" data-act="install-app"><span class="workspace-option-icon" aria-hidden="true">↓</span><span class="workspace-option-copy"><span class="workspace-option-title">Install Life Tracker</span></span><span class="workspace-chevron" aria-hidden="true">›</span></button>
- <div class="workspace-info"><span><span class="local-dot">●</span> Local storage · Offline capable</span><span>Version 4.1.1</span></div>
+ <div class="workspace-info"><span><span class="local-dot">●</span> Local storage · Offline capable</span><span>Version 4.1.2</span></div>
  </div></div>`);
  renderAccessControls();
 }
