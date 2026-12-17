@@ -1,3 +1,42 @@
+# Life Tracker 4.0.2 — Task Tags
+
+A dedicated Tags section now appears immediately below Lists / Projects in the Tasks sidebar. It is independent of the habit-tracker Types / Tags section.
+
+- Existing comma-separated task tags are discovered automatically, including tags on completed tasks. Matching is case-insensitive and ignores surrounding whitespace. No sample tags or tasks are created.
+- Click + beside Tags to create a tag, select a color, and choose its position.
+- Click any tag to filter open tasks across all lists and projects. The number beside a tag counts open tasks, not completed ones. Completed tagged tasks also appear in the tag's board-view Completed lane and remain in the Completed Tasks view.
+- Click the three-dot button to rename, recolor, reorder by position, or delete a tag. Renaming updates associated open and completed tasks. Deleting removes the tag from associated tasks, not the tasks themselves.
+- Select saved tags using the chips in the task editor, or type new comma-separated tags. A task can have multiple tags. New tasks created from a tag view start with that tag assigned.
+- The Tags header collapses/expands the sidebar section. Task tag metadata, assignments and order are saved offline, included in full JSON backups and Syncthing revisions. Task-only JSON export also includes tag metadata.
+- The V4.0.1 layout and all existing tracker and task features are retained.
+
+## Updating
+Back up each device and temporarily pause Syncthing. Replace index.html, tasks.js, sync.js and sw.js together in the existing GitHub Pages repository. Reopen online on both devices and verify Version 4.0.2 in Workspace before resuming Syncthing or editing tags. Older versions do not retain the new tag registry. Do not clear storage, unlink folders, uninstall, or delete revision files.
+
+Validation: JavaScript syntax; simulated UI and data migration tests; case-insensitive matching, filtered counts and board history; multiple-tag assignment; creation, rename, color and position; delete without loss of tasks; backup normalization; and independent task/tag sync merge passed. Actual Android visual rendering and live two-device transfer are not verified here.
+
+---
+
+# Life Tracker 4.0.1 — Compact task interface
+
+- Removed the task summary (Open, Due/overdue, Completed) cards and Quick Add row. New task, search, priority filter, sorting, and board/list views remain.
+- The top task sidebar contains Collect (formerly Inbox), Today / Overdue, Upcoming, and Completed Tasks.
+- Click the three-dot button beside a category to edit its display name and position. Save category to apply. Reset name restores the default label when saved. On desktop, drag the left grip to reorder; on touch devices, use the Position selector.
+- The original filters are unchanged: Collect shows open unassigned tasks, Today/Overdue shows open tasks due today or earlier, Upcoming shows open tasks with future deadlines, Completed Tasks shows completed tasks.
+- All tasks, Someday, and In progress remain accessible under the collapsed Other views section below Lists / Projects.
+- Category preferences are saved in the full JSON backup and included in Syncthing revisions. Existing tasks, tracker data, projects, notes, dates, and folder settings are preserved.
+
+## Upgrade
+1. Export a full JSON backup on each device.
+2. Pause Syncthing transfers and stop editing on the other device during the update.
+3. Extract the update ZIP. Replace index.html, tasks.js, sync.js, and sw.js in the same GitHub Pages repository root.
+4. Wait for deployment, reopen online on both devices, and confirm Version 4.0.1. Do not clear site storage, uninstall, unlink the folder, or delete revision files.
+5. Resume Syncthing once both devices are updated. Rename or reorder categories afterward.
+
+Validation: JavaScript syntax, simulated task navigation, old-data migration, persisted rename/reorder, simulated drag, preserved filter semantics, and merging sidebar settings with independent task edits passed. Actual mobile rendering, native touch interaction and live Syncthing transfer need verification on the user's devices.
+
+---
+
 # Life Tracker 4.0 — Task Management
 
 Upgrade **every device to 4.0 before creating tasks or resuming Syncthing**. Older versions do not understand task data and can discard it when synchronizing. Export independent full JSON backups on both devices and pause synchronization during the upgrade. Upload index.html, tasks.js, sync.js and sw.js to the same GitHub Pages repository root. Reopen online, refresh until Version 4.0 is visible in Workspace, and then resume synchronization. Do not clear browser storage or delete revision files. Existing tracker data and folder handles are retained.
