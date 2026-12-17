@@ -1,6 +1,6 @@
 'use strict';
 (()=>{
-let mode='tasks',filter='inbox',layout='list',query='',sort='due',priority='all',draggedView=null,tagsOpen=true,viewsOpen=true,projectsOpen=true;
+let mode='tasks',filter='today',layout='list',query='',sort='due',priority='all',draggedView=null,tagsOpen=true,viewsOpen=true,projectsOpen=true;
 const TASK_SECTIONS_KEY='life-tracker-task-sections-v1';
 try{
  const saved=JSON.parse(localStorage.getItem(TASK_SECTIONS_KEY));
