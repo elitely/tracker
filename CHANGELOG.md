@@ -4,6 +4,14 @@ Each released update has a distinct application version. Releases are listed
 newest first. Application versions do not change the existing cloud/backup
 data schema.
 
+## V - 5.3 — Draggable task lists
+- Renamed the Lists / Projects sidebar section to Tasks Management.
+- Drag the grip beside a list to move it up or down on desktop or mobile.
+- Keyboard support: focus the grip and use Up/Down or Home/End.
+- Saved list order is included in offline storage, JSON backups and cloud sync.
+- List IDs, tasks, list colors, tags, tracker records and recurrence settings remain intact.
+- Updated the in-app release history and service-worker cache to 5.3.
+
 ## V - 5.2 — Compact mobile tracker layout and version history
 - Reduced wasted horizontal space in the phone's tracker-name column.
 - Kept words intact and made multiple-word labels wrap at normal boundaries.

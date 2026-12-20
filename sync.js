@@ -3,6 +3,7 @@
 const META='lt31-file-sync', DB='lt31-folder-handle', FORMAT='life-tracker-file-revision-1', PREFIX='life-tracker-rev-';
 // BEGIN APP RELEASES: newest first. This is the app release version, not the data schema.
 const APP_RELEASES=[
+ {version:'5.3',title:'Draggable task lists',changes:['Renamed Lists / Projects to Tasks Management.','Drag each list grip up or down on PC or mobile; keyboard movement also supported.','The chosen list order is saved locally and synchronized with other devices. Existing tasks and list settings are preserved.']},
  {version:'5.2',title:'Compact mobile tracker layout',changes:['Narrower phone tracker column and smaller gaps around the grip and icon.','Whole-word wrapping retained; note icon moved below the tracker icon on phones.','Added an in-app version history and a distinct version number for each release.']},
  {version:'5.1',title:'Whole-word wrapping',changes:['Fixed tracker names breaking between letters; reserved more room for names.','Changed the displayed version label style to V - 5.0.'],legacyLabel:true},
  {version:'5.0',title:'Draggable trackers',changes:['Reorder tracker rows on PC and mobile, including filtered and completed lists.','Tracker order saves automatically and syncs through Supabase.']},

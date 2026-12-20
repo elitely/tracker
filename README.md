@@ -1,9 +1,9 @@
-# Life Tracker V - 5.2 — Compact mobile layout
+# Life Tracker V - 5.3 — Draggable task lists
 
-**Current release:** [UPGRADE-V5.2.md](UPGRADE-V5.2.md).
+**Current release:** [UPGRADE-V5.3.md](UPGRADE-V5.3.md).
 See [CHANGELOG.md](CHANGELOG.md) or Workspace → Version history for what changed in every release.
 
-V - 5.0: draggable trackers. V - 5.1: whole-word wrapping (retrospective numbering). V - 5.2: compact phone layout and visible version history.
+V - 5.0: draggable trackers. V - 5.1: whole-word wrapping (retrospective numbering). V - 5.2: compact phone layout and visible version history. V - 5.3: draggable task lists in Tasks Management.
 
 The app version changed, but the existing data schema, cloud configuration and prior data remain unchanged.
 

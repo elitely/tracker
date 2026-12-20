@@ -20,7 +20,7 @@ try{taskZoom=normalizeZoom(localStorage.getItem(TASK_ZOOM_KEY))}catch{}
 function applyTaskZoom(){let page=$('task-page');if(!page)return;page.style.setProperty('--task-scale',taskZoom/100);let value=$('task-zoom-value'),out=$('task-zoom-out'),inside=$('task-zoom-in');if(value)value.textContent=taskZoom+'%';if(out)out.disabled=taskZoom<=60;if(inside)inside.disabled=taskZoom>=150}
 function changeTaskZoom(delta){taskZoom=normalizeZoom(delta===0?100:taskZoom+delta);applyTaskZoom();try{localStorage.setItem(TASK_ZOOM_KEY,String(taskZoom))}catch{notify('Zoom applies for this session only.',true)}}
 const statuses=['todo','doing','done'], statusName={todo:'To do',doing:'In progress',done:'Completed'}, priorities=['none','low','medium','high','urgent'];
-const ts=()=>Object.values(state.tasks||{}), ls=()=>Object.values(state.taskLists||{}), task=id=>state.tasks[id], listName=id=>state.taskLists[id]?.name||viewLabel('inbox');
+const ts=()=>Object.values(state.tasks||{}), ls=()=>orderedTaskLists(), task=id=>state.tasks[id], listName=id=>state.taskLists[id]?.name||viewLabel('inbox');
 // Calendar dates are stored as local YYYY-MM-DD strings. The sidebar count and
 // visible results use the same predicates so they cannot disagree.
 function isTodayTask(t,day=today()){
@@ -59,11 +59,12 @@ function refreshTagChips(){let field=$('task-tags'),box=$('task-tag-choices');if
 function pickTag(id){let tag=state.taskTags[id],field=$('task-tags');if(!tag||!field)return;let names=splitTaskTags(field.value);field.value=(names.some(n=>taskTagKey(n)===id)?names.filter(n=>taskTagKey(n)!==id):[...names,tag.name]).join(', ');field.focus();refreshTagChips()}
 function cardTags(value){return splitTaskTags(value).map(name=>{let id=taskTagKey(name),tag=state.taskTags[id];return `<span class="task-tag-pill" style="--tag-color:${esc(tag?.color||taskTagColor(id))}"><span class="task-tag-dot" aria-hidden="true"></span>${esc(tag?.name||name)}</span>`}).join('')}
 function renderTasks(){
+ finishListDrag(false);
  if(!$('task-page'))return; runRecurring();$('tracker-page').hidden=mode==='tasks';$('task-page').hidden=mode!=='tasks';$('tracker-nav').hidden=mode==='tasks';$('task-nav').hidden=mode!=='tasks';$('mode-track').classList.toggle('selected',mode==='track');$('mode-task').classList.toggle('selected',mode==='tasks');if(mode!=='tasks')return;
  lastTaskDay=today();let open=ts().filter(t=>t.status!=='done'),done=ts().filter(t=>t.status==='done');
  if(!Object.hasOwn(taskViewDefaults,filter)&&!state.taskLists[filter]&&!state.taskTags[filter])filter='inbox';
  let conf=normalizeTaskViews(state.taskViews);
- $('task-nav').innerHTML=sectionHeading('Views','views-toggle',viewsOpen)+(viewsOpen?conf.order.map(id=>viewRow(id,open,done)).join(''):'')+sectionHeading('Lists / Projects','projects-toggle',projectsOpen,'new-list','Add project')+(projectsOpen?ls().map(l=>`<div class="task-list-row">${nav(l.id,l.name,open.filter(t=>t.list===l.id).length,projectIcon(l))}<button class="plain task-list-edit" data-task="edit-list" data-id="${esc(l.id)}" aria-label="Edit ${esc(l.name)}" title="Edit project">⋯</button></div>`).join(''):'')+tagSection(open);
+ $('task-nav').innerHTML=sectionHeading('Views','views-toggle',viewsOpen)+(viewsOpen?conf.order.map(id=>viewRow(id,open,done)).join(''):'')+sectionHeading('Tasks Management','projects-toggle',projectsOpen,'new-list','Add list')+(projectsOpen?taskListSection(open):'')+tagSection(open);
  let page=$('task-page'),title=viewLabel(filter);
  page.innerHTML=`<div class="task-top"><div class="row"><button class="plain mobile-menu" data-act="menu" aria-label="Open menu">☰</button><button class="plain desktop-collapse" data-act="collapse-sidebar" aria-label="Toggle sidebar">☰</button><h1>${esc(title)}</h1></div><div class="row task-top-actions"><div class="main-zoom task-zoom" role="group" aria-label="Task panel zoom"><span class="muted tiny">Zoom</span><button id="task-zoom-out" data-task="zoom-out" title="Zoom out tasks" aria-label="Zoom out tasks">−</button><button id="task-zoom-value" class="zoom-value" data-task="zoom-reset" title="Reset task zoom to 100%" aria-label="Reset task zoom to 100%">100%</button><button id="task-zoom-in" data-task="zoom-in" title="Zoom in tasks" aria-label="Zoom in tasks">+</button></div><button data-task="export">Export tasks</button><button data-act="daily-note">✎ Add Daily Note</button><button class="primary" data-task="new">＋ New task</button></div></div><div class="task-toolbar"><input id="task-search" type="search" placeholder="Search tasks, notes, tags…" value="${esc(query)}"><select id="task-priority-filter" aria-label="Filter priority">${['all',...priorities].map(x=>`<option ${x===priority?'selected':''}>${x}</option>`).join('')}</select><select id="task-sort" aria-label="Sort tasks">${[['due','Due date'],['priority','Priority'],['created','Newest'],['title','Title']].map(([x,n])=>`<option value="${x}" ${x===sort?'selected':''}>${n}</option>`).join('')}</select><button data-task="layout">${layout==='list'?'Board view':'List view'}</button></div><div id="task-results"></div>`;applyTaskZoom();renderResults()
 }
@@ -149,6 +150,127 @@ function configureRecurrence(t,old,r){
 function defaultTask(title=''){return {id:uid(),title,list:state.taskLists[filter]?filter:'',status:'todo',priority:'none',due:filter==='today'?today():'',start:'',created:today(),completed:'',notes:'',tags:isTagFilter(filter)?viewLabel(filter):'',repeat:'none',subtasks:[]}}
 function edit(t){let a=t||defaultTask();openDialog($('editor'),head(t?'Task details':'New task')+`<div class="modalbody"><div class="formgrid"><div class="wide"><label>Task title</label><input id="task-title" value="${esc(a.title)}" placeholder="What needs to be done?"></div>${t?`<div class="wide row"><button data-task="export-detail-md" data-id="${esc(t.id)}">Export MD</button><button data-task="export-detail-txt" data-id="${esc(t.id)}">Export TXT</button><span class="fieldhelp">Export current details and notes without saving changes.</span></div>`:''}<div><label>List / project</label><select id="task-list"><option value="">${esc(viewLabel('inbox'))}</option>${ls().map(l=>`<option value="${esc(l.id)}" ${a.list===l.id?'selected':''}>${esc(l.name)}</option>`).join('')}</select></div><div><label>Status</label><select id="task-status">${statuses.map(x=>`<option value="${x}" ${a.status===x?'selected':''}>${statusName[x]}</option>`).join('')}</select></div><div><label>Priority</label><select id="task-priority">${priorities.map(x=>`<option ${a.priority===x?'selected':''}>${x}</option>`).join('')}</select></div><div><label>Repeat</label><select id="task-repeat">${['none','daily','weekly','monthly','yearly','custom'].map(x=>`<option value="${x}" ${a.repeat===x?'selected':''}>${x==='custom'?'Custom…':x==='none'?'None':x[0].toUpperCase()+x.slice(1)+' (after completion)'}</option>`).join('')}</select></div>${recurrenceEditor(a)}<div><label>Start date</label><input type="date" id="task-start" value="${esc(a.start)}"></div><div><label>Due date</label><input type="date" id="task-due" value="${esc(a.due)}"></div><div class="wide"><label for="task-tags">Tags (comma separated)</label><input id="task-tags" value="${esc(a.tags)}" placeholder="e.g. Work, Family"><div class="task-tag-chip-list" id="task-tag-choices">${tagChips(a.tags)}</div></div><div class="wide"><label>Notes</label><button data-task="date-note" style="margin-bottom:6px">Insert today's date</button><textarea id="task-notes" class="task-notes">${esc(a.notes)}</textarea></div><div class="wide"><label id="task-subtasks-label">Subtasks</label><p class="task-sub-hint" id="task-subtask-hint">Drag the grip to reorder, or focus it and use ↑ / ↓.</p><div id="task-subtasks" role="group" aria-labelledby="task-subtasks-label">${(a.subtasks||[]).map(subrow).join('')}</div><span id="task-subtask-announcement" class="task-sub-announcement" role="status" aria-live="polite"></span><button data-task="sub-add">＋ Add subtask</button></div></div><p class="fieldhelp">Created: ${esc(a.created)}${a.completed?' · Completed: '+esc(a.completed):''}</p><div class="footer">${t?`<button class="danger" data-task="delete" data-id="${esc(t.id)}">Delete</button><button data-task="duplicate" data-id="${esc(t.id)}">Duplicate</button>`:''}<button data-act="close">Cancel</button><button class="primary" data-task="save" data-id="${t?esc(t.id):''}">Save task</button></div></div>`,'task');$('task-title').focus();updateRecurrenceEditor()}
 function subrow(s){return `<div class="task-subrow" data-sub="${esc(s.id)}"><button type="button" class="task-sub-grip" draggable="false" aria-label="Reorder subtask" aria-describedby="task-subtask-hint" title="Drag to reorder, or use the arrow keys"><span aria-hidden="true">⠿</span></button><input type="checkbox" aria-label="Subtask completed" ${s.done?'checked':''}><input type="text" placeholder="Subtask" value="${esc(s.title)}"><button data-task="sub-remove" aria-label="Remove subtask">×</button></div>`}
+// BEGIN LIST REORDER — persisted explicit order, pointer and keyboard movement.
+// Object key ordering is not reliable after a cloud JSONB round-trip.
+// Store a separate ordered ID array; missing/unlisted IDs retain their existing
+// order until the first drag or creation, when the entire order is recorded.
+function orderedTaskLists(){
+ const lists=state.taskLists||{},ids=normalizeTaskListOrder(state.taskListOrder,lists);
+ const seen=new Set(ids);
+ return [...ids,...Object.keys(lists).filter(id=>!seen.has(id))].map(id=>lists[id]);
+}
+function taskListSection(open){
+ const lists=ls();
+ return '<div id="task-lists-order">'+lists.map(l=>`<div class="task-list-row" data-list-id="${esc(l.id)}"><button class="plain task-list-grip" type="button" aria-label="Reorder ${esc(l.name)}" title="Drag to reorder; arrow keys move up or down" ${lists.length<2?'disabled':''}>⠿</button>${nav(l.id,l.name,open.filter(t=>t.list===l.id).length,projectIcon(l))}<button class="plain task-list-edit" data-task="edit-list" data-id="${esc(l.id)}" aria-label="Edit ${esc(l.name)}" title="Edit list">⋯</button></div>`).join('')+'</div><div id="task-list-order-announcement" class="tracker-order-announcement" role="status" aria-live="polite"></div>';
+}
+function reorderTaskList(id,position){
+ const ids=ls().map(l=>l.id),index=ids.indexOf(id);
+ if(index<0||!Number.isInteger(position))return false;
+ const to=Math.max(0,Math.min(ids.length-1,position));
+ if(index===to)return false;
+ const previous=state.taskListOrder;
+ ids.splice(index,1);ids.splice(to,0,id);
+ state.taskListOrder=ids;
+ if(!persist()){state.taskListOrder=previous;return false}
+ const scroll=$('task-nav')?.closest('.side-scroll'),top=scroll?.scrollTop||0;
+ renderTasks();
+ if(scroll)scroll.scrollTop=top;
+ const row=[...($('task-lists-order')?.children||[])].find(r=>r.dataset.listId===id);
+ const handle=row?.querySelector('.task-list-grip');
+ handle?.focus({preventScroll:true});
+ handle?.scrollIntoView({block:'nearest',inline:'nearest'});
+ const live=$('task-list-order-announcement');
+ if(live)live.textContent='List moved to position '+(to+1)+' of '+ids.length+'.';
+ return true;
+}
+let listDrag=null;
+function validListDrag(d){
+ return d&&d.list.isConnected&&d.row.parentElement===d.list&&$('task-lists-order')===d.list&&
+   ls().map(l=>l.id).join('\u0000')===d.order;
+}
+function clearListMarker(d){
+ if(d.marker)d.marker.classList.remove('task-list-before','task-list-after');
+ d.marker=null;
+}
+function markListDrop(d){
+ if(!validListDrag(d))return;
+ const rows=[...d.list.children],others=rows.filter(r=>r!==d.row);
+ let position=others.findIndex(r=>{const box=r.getBoundingClientRect();return d.y<box.top+box.height/2});
+ if(position<0)position=others.length;
+ if(position===d.position&&d.marker?.isConnected)return;
+ clearListMarker(d);d.position=position;
+ if(position===rows.indexOf(d.row))return;
+ d.marker=others[position]||others.at(-1);
+ if(d.marker)d.marker.classList.add(position<others.length?'task-list-before':'task-list-after');
+}
+function insideListDrop(d){
+ const box=d.list.getBoundingClientRect(),clip=d.scroll.getBoundingClientRect();
+ return d.x>=box.left&&d.x<=box.right&&d.y>=Math.max(0,box.top-8,clip.top)&&d.y<=Math.min(window.innerHeight,box.bottom+8,clip.bottom);
+}
+function stepListScroll(){
+ const d=listDrag;if(!d||!d.active)return;
+ if(!validListDrag(d)){finishListDrag(false);return}
+ const box=d.scroll.getBoundingClientRect(),top=Math.max(0,box.top),bottom=Math.min(window.innerHeight,box.bottom),edge=Math.min(56,(bottom-top)/4);
+ let delta=0;
+ if(d.x>=box.left-12&&d.x<=box.right+12&&d.y>=top-12&&d.y<=bottom+12){
+  if(d.y<top+edge)delta=-Math.min(16,Math.max(0,(top+edge-d.y)/3));
+  else if(d.y>bottom-edge)delta=Math.min(16,Math.max(0,(d.y-bottom+edge)/3));
+ }
+ if(delta){const before=d.scroll.scrollTop;d.scroll.scrollTop+=delta;if(d.scroll.scrollTop!==before)markListDrop(d)}
+ d.frame=requestAnimationFrame(stepListScroll);
+}
+function finishListDrag(commit){
+ const d=listDrag;if(!d)return;
+ listDrag=null;
+ if(d.frame)cancelAnimationFrame(d.frame);
+ clearListMarker(d);d.row.classList.remove('task-list-dragging');
+ try{if(d.handle.hasPointerCapture(d.pointer))d.handle.releasePointerCapture(d.pointer)}catch{}
+ if(commit&&d.active&&validListDrag(d)&&insideListDrop(d))reorderTaskList(d.row.dataset.listId,d.position);
+}
+document.addEventListener('pointerdown',e=>{
+ const handle=e.target.closest('.task-list-grip');
+ if(!handle||handle.disabled||e.button!==0||e.isPrimary===false||listDrag)return;
+ const row=handle.closest('.task-list-row'),list=$('task-lists-order'),scroll=list?.closest('.side-scroll');
+ if(!row||!list||!scroll||row.parentElement!==list||list.children.length<2)return;
+ e.preventDefault();handle.focus({preventScroll:true});
+ const index=[...list.children].indexOf(row);
+ listDrag={handle,row,list,scroll,pointer:e.pointerId,startY:e.clientY,x:e.clientX,y:e.clientY,position:index,order:ls().map(l=>l.id).join('\u0000'),active:false,frame:0,marker:null};
+ try{handle.setPointerCapture(e.pointerId)}catch{}
+});
+document.addEventListener('pointermove',e=>{
+ const d=listDrag;if(!d||e.pointerId!==d.pointer)return;
+ if(!validListDrag(d)){finishListDrag(false);return}
+ d.x=e.clientX;d.y=e.clientY;
+ if(!d.active){
+  if(Math.abs(d.y-d.startY)<5)return;
+  d.active=true;d.row.classList.add('task-list-dragging');d.frame=requestAnimationFrame(stepListScroll);
+ }
+ e.preventDefault();markListDrop(d);
+},{passive:false});
+document.addEventListener('pointerup',e=>{
+ const d=listDrag;if(!d||e.pointerId!==d.pointer)return;
+ d.x=e.clientX;d.y=e.clientY;
+ if(d.active){e.preventDefault();markListDrop(d)}
+ finishListDrag(true);
+});
+for(const event of ['pointercancel','lostpointercapture']){
+ document.addEventListener(event,e=>{if(listDrag&&e.pointerId===listDrag.pointer)finishListDrag(false)});
+}
+document.addEventListener('keydown',e=>{
+ if(listDrag&&e.key==='Escape'){e.preventDefault();e.stopPropagation();finishListDrag(false);return}
+ const handle=e.target.closest('.task-list-grip');
+ if(!handle||handle.disabled||listDrag||!['ArrowUp','ArrowDown','Home','End'].includes(e.key))return;
+ const row=handle.closest('.task-list-row'),list=$('task-lists-order');
+ if(!list||row?.parentElement!==list)return;
+ e.preventDefault();
+ const index=[...list.children].indexOf(row);
+ const position=e.key==='Home'?0:e.key==='End'?list.children.length-1:index+(e.key==='ArrowUp'?-1:1);
+ reorderTaskList(row.dataset.listId,position);
+});
+window.addEventListener('blur',()=>finishListDrag(false));
+document.addEventListener('visibilitychange',()=>{if(document.hidden)finishListDrag(false)});
+// END LIST REORDER
+
 // BEGIN SUBTASK REORDER — pointer-based desktop/touch drag and keyboard movement.
 // The order of the original DOM rows is the draft order. Moving nodes instead
 // of rebuilding HTML keeps their IDs, typed text, checkboxes and draft values.
@@ -276,8 +398,8 @@ function exportTaskEditor(t,format){
  window.lifeExport.exportTask(draft,format,{project:listName(draft.list),rule,draft:true})
 }
 function exportTasks(){openDialog($('editor'),head('Export tasks')+`<div class="modalbody"><p>Exports all tasks, including completed tasks, notes and subtasks.</p><div class="exportgrid" style="margin-top:12px">${['xlsx','csv','txt','md','json'].map(x=>`<button data-task="download" data-id="${x}">${x.toUpperCase()}</button>`).join('')}<button data-note-export="notes" data-format="md">Organized notes ZIP (MD)</button><button data-note-export="notes" data-format="txt">Organized notes ZIP (TXT)</button><button data-note-export="records" data-format="md">Complete records ZIP (MD)</button></div></div>`)}
-function downloadTasks(ext){let a=ts(),r=[['Title','List','Status','Priority','Created','Start','Due','Completed','Repeat','Tags','Notes','Subtasks'],...a.map(t=>[t.title,listName(t.list),statusName[t.status],t.priority,t.created,t.start,t.due,t.completed,recurrenceLabel(t),t.tags,t.notes,(t.subtasks||[]).map(s=>(s.done?'[x] ':'[ ] ')+s.title).join('\n')])],n='life-tracker-tasks-'+today();if(ext==='xlsx')return download(n+'.xlsx',xlsx(r),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');if(ext==='json')return download(n+'.json',JSON.stringify({tasks:state.tasks,taskLists:state.taskLists,taskTags:state.taskTags,taskRecurrences:state.taskRecurrences},null,2),'application/json');if(ext==='csv')return download(n+'.csv','\ufeff'+r.map(row=>row.map(x=>'"'+String(x??'').replace(/^[=+@-]/,"'$&").replace(/"/g,'""')+'"').join(',')).join('\r\n'),'text/csv');let text=a.map(t=>`${ext==='md'?'## ':''}${t.title}\nList: ${listName(t.list)} | ${statusName[t.status]} | Priority: ${t.priority}\nCreated: ${t.created} | Start: ${t.start||'—'} | Due: ${t.due||'—'} | Completed: ${t.completed||'—'}\nTags: ${t.tags||''}\nRepeat: ${recurrenceLabel(t)}\n${t.notes||''}\n${(t.subtasks||[]).map(s=>'- ['+(s.done?'x':' ')+'] '+s.title).join('\n')}`).join('\n\n---\n\n');download(n+'.'+ext,text,ext==='md'?'text/markdown':'text/plain')}
-document.addEventListener('click',e=>{let b=e.target.closest('[data-task]');if(!b)return;let id=b.dataset.id,t=task(id);try{switch(b.dataset.task){case'track':changeMode('track');break;case'tasks':changeMode('tasks');break;case'zoom-out':changeTaskZoom(-10);break;case'zoom-in':changeTaskZoom(10);break;case'zoom-reset':changeTaskZoom(0);break;case'filter':filter=id;query='';$('sidebar').classList.remove('open');renderTasks();break;case'new':edit();break;case'edit':if(t)edit(t);break;case'export-detail-md':if(t)exportTaskEditor(t,'md');break;case'export-detail-txt':if(t)exportTaskEditor(t,'txt');break;case'notes':if(t){edit(t);$('task-notes').focus()}break;case'views-toggle':viewsOpen=!viewsOpen;rememberTaskSections();renderTasks();break;case'projects-toggle':projectsOpen=!projectsOpen;rememberTaskSections();renderTasks();break;case'tags-toggle':tagsOpen=!tagsOpen;rememberTaskSections();renderTasks();break;case'tag-new':tagDialog('');break;case'tag-edit':tagDialog(id);break;case'tag-save':saveTag(id);break;case'tag-delete':deleteTag(id);break;case'tag-pick':pickTag(id);break;case'view-settings':viewSettings(id);break;case'view-save':saveView(id);break;case'view-reset':$('task-view-label').value=taskViewDefaults[id];break;case'layout':layout=layout==='list'?'board':'list';renderTasks();break;case'toggle':if(t){if(t.status==='done'){t.status='todo';t.completed=''}else complete(t);save()}break;case'save':saveEdit(id);break;case'delete':if(t&&confirm(t.seriesId?'Delete this copy permanently? The recurring schedule will continue. To stop it, set Repeat to none first.':'Delete this task permanently?')){delete state.tasks[id];$('editor').close();save()}break;case'duplicate':if(t){let a={...t,id:uid(),title:t.title+' (copy)',created:today(),status:'todo',completed:'',subtasks:(t.subtasks||[]).map(s=>({...s,id:uid(),done:false}))};if(a.seriesId){delete a.seriesId;delete a.occurrence;a.repeat='none'}state.tasks[a.id]=a;$('editor').close();save()}break;case'date-note':{let a=$('task-notes');a.setRangeText((a.selectionStart?'\n':'')+today()+'\n',a.selectionStart,a.selectionEnd,'end');a.focus();break}case'sub-add':$('task-subtasks').insertAdjacentHTML('beforeend',subrow({id:uid(),title:'',done:false}));$('task-subtasks').lastElementChild.querySelector('input[type=text]').focus();break;case'sub-remove':b.closest('.task-subrow').remove();break;case'new-list':listDialog();break;case'edit-list':listDialog(state.taskLists[id]);break;case'save-list':{let name=$('task-list-name').value.trim();if(!name)throw Error('Enter a list name.');let k=id||uid();let color=$('task-list-color').value;state.taskLists[k]={...state.taskLists[k],id:k,name,color:validTaskTagColor(color)?color:projectColor({id:k})};projectsOpen=true;rememberTaskSections();filter=k;$('editor').close();save();break}case'delete-list':if(confirm('Delete this list? Its tasks will move to '+viewLabel('inbox')+'.')){for(let t of ts())if(t.list===id)t.list='';for(let rec of Object.values(state.taskRecurrences||{}))if(rec.template?.list===id)rec.template.list='';delete state.taskLists[id];filter='inbox';$('editor').close();save()}break;case'export':exportTasks();break;case'download':downloadTasks(id);break}}catch(err){notify(err.message,true)}});
+function downloadTasks(ext){let a=ts(),r=[['Title','List','Status','Priority','Created','Start','Due','Completed','Repeat','Tags','Notes','Subtasks'],...a.map(t=>[t.title,listName(t.list),statusName[t.status],t.priority,t.created,t.start,t.due,t.completed,recurrenceLabel(t),t.tags,t.notes,(t.subtasks||[]).map(s=>(s.done?'[x] ':'[ ] ')+s.title).join('\n')])],n='life-tracker-tasks-'+today();if(ext==='xlsx')return download(n+'.xlsx',xlsx(r),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');if(ext==='json')return download(n+'.json',JSON.stringify({tasks:state.tasks,taskLists:state.taskLists,taskListOrder:state.taskListOrder,taskTags:state.taskTags,taskRecurrences:state.taskRecurrences},null,2),'application/json');if(ext==='csv')return download(n+'.csv','\ufeff'+r.map(row=>row.map(x=>'"'+String(x??'').replace(/^[=+@-]/,"'$&").replace(/"/g,'""')+'"').join(',')).join('\r\n'),'text/csv');let text=a.map(t=>`${ext==='md'?'## ':''}${t.title}\nList: ${listName(t.list)} | ${statusName[t.status]} | Priority: ${t.priority}\nCreated: ${t.created} | Start: ${t.start||'—'} | Due: ${t.due||'—'} | Completed: ${t.completed||'—'}\nTags: ${t.tags||''}\nRepeat: ${recurrenceLabel(t)}\n${t.notes||''}\n${(t.subtasks||[]).map(s=>'- ['+(s.done?'x':' ')+'] '+s.title).join('\n')}`).join('\n\n---\n\n');download(n+'.'+ext,text,ext==='md'?'text/markdown':'text/plain')}
+document.addEventListener('click',e=>{let b=e.target.closest('[data-task]');if(!b)return;let id=b.dataset.id,t=task(id);try{switch(b.dataset.task){case'track':changeMode('track');break;case'tasks':changeMode('tasks');break;case'zoom-out':changeTaskZoom(-10);break;case'zoom-in':changeTaskZoom(10);break;case'zoom-reset':changeTaskZoom(0);break;case'filter':filter=id;query='';$('sidebar').classList.remove('open');renderTasks();break;case'new':edit();break;case'edit':if(t)edit(t);break;case'export-detail-md':if(t)exportTaskEditor(t,'md');break;case'export-detail-txt':if(t)exportTaskEditor(t,'txt');break;case'notes':if(t){edit(t);$('task-notes').focus()}break;case'views-toggle':viewsOpen=!viewsOpen;rememberTaskSections();renderTasks();break;case'projects-toggle':projectsOpen=!projectsOpen;rememberTaskSections();renderTasks();break;case'tags-toggle':tagsOpen=!tagsOpen;rememberTaskSections();renderTasks();break;case'tag-new':tagDialog('');break;case'tag-edit':tagDialog(id);break;case'tag-save':saveTag(id);break;case'tag-delete':deleteTag(id);break;case'tag-pick':pickTag(id);break;case'view-settings':viewSettings(id);break;case'view-save':saveView(id);break;case'view-reset':$('task-view-label').value=taskViewDefaults[id];break;case'layout':layout=layout==='list'?'board':'list';renderTasks();break;case'toggle':if(t){if(t.status==='done'){t.status='todo';t.completed=''}else complete(t);save()}break;case'save':saveEdit(id);break;case'delete':if(t&&confirm(t.seriesId?'Delete this copy permanently? The recurring schedule will continue. To stop it, set Repeat to none first.':'Delete this task permanently?')){delete state.tasks[id];$('editor').close();save()}break;case'duplicate':if(t){let a={...t,id:uid(),title:t.title+' (copy)',created:today(),status:'todo',completed:'',subtasks:(t.subtasks||[]).map(s=>({...s,id:uid(),done:false}))};if(a.seriesId){delete a.seriesId;delete a.occurrence;a.repeat='none'}state.tasks[a.id]=a;$('editor').close();save()}break;case'date-note':{let a=$('task-notes');a.setRangeText((a.selectionStart?'\n':'')+today()+'\n',a.selectionStart,a.selectionEnd,'end');a.focus();break}case'sub-add':$('task-subtasks').insertAdjacentHTML('beforeend',subrow({id:uid(),title:'',done:false}));$('task-subtasks').lastElementChild.querySelector('input[type=text]').focus();break;case'sub-remove':b.closest('.task-subrow').remove();break;case'new-list':listDialog();break;case'edit-list':listDialog(state.taskLists[id]);break;case'save-list':{let name=$('task-list-name').value.trim();if(!name)throw Error('Enter a list name.');let k=id||uid();const newList=!Object.hasOwn(state.taskLists,k),previousOrder=ls().map(l=>l.id);let color=$('task-list-color').value;state.taskLists[k]={...state.taskLists[k],id:k,name,color:validTaskTagColor(color)?color:projectColor({id:k})};if(newList)state.taskListOrder=[...previousOrder,k];projectsOpen=true;rememberTaskSections();filter=k;$('editor').close();save();break}case'delete-list':if(confirm('Delete this list? Its tasks will move to '+viewLabel('inbox')+'.')){for(let t of ts())if(t.list===id)t.list='';for(let rec of Object.values(state.taskRecurrences||{}))if(rec.template?.list===id)rec.template.list='';delete state.taskLists[id];state.taskListOrder=(state.taskListOrder||[]).filter(k=>k!==id);filter='inbox';$('editor').close();save()}break;case'export':exportTasks();break;case'download':downloadTasks(id);break}}catch(err){notify(err.message,true)}});
 document.addEventListener('input',e=>{if(e.target.id==='task-search'){query=e.target.value;renderResults()}if(e.target.id==='task-tags')refreshTagChips();if(e.target.id?.startsWith('rec-'))updateRecurrenceEditor()});document.addEventListener('change',e=>{if(e.target.id==='task-repeat'||e.target.id?.startsWith('rec-')||e.target.dataset?.recDay!==undefined)updateRecurrenceEditor();if(e.target.id==='task-sort'){sort=e.target.value;renderResults()}if(e.target.id==='task-priority-filter'){priority=e.target.value;renderResults()}});function clearDragMarks(){document.querySelectorAll('.task-core-row').forEach(row=>row.classList.remove('task-view-before','task-view-after','task-view-dragging'))}
 document.addEventListener('dragstart',e=>{let grip=e.target.closest('.task-view-grip');if(!grip)return;draggedView=grip.dataset.id;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',draggedView);grip.closest('.task-core-row').classList.add('task-view-dragging')});
 document.addEventListener('dragover',e=>{let row=e.target.closest('.task-core-row');if(!draggedView||!row)return;e.preventDefault();e.dataTransfer.dropEffect='move';document.querySelectorAll('.task-core-row').forEach(r=>r.classList.remove('task-view-before','task-view-after'));if(row.dataset.taskView!==draggedView){let box=row.getBoundingClientRect();row.classList.add(e.clientY<box.top+box.height/2?'task-view-before':'task-view-after')}});
