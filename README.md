@@ -1,3 +1,9 @@
+# Life Tracker V - 5.0 — Compact mobile tracker view
+
+**Latest update:** [UPGRADE-V5.0-MOBILE-COMPACT.md](UPGRADE-V5.0-MOBILE-COMPACT.md) reduces the phone tracker-name column width without breaking words or changing the desktop layout, existing data or Supabase project.
+
+Previous release notes below.
+
 # Life Tracker V - 5.0 — Tracker name word-wrap patch
 
 **Latest update:** [UPGRADE-V5.0-WORD-WRAP.md](UPGRADE-V5.0-WORD-WRAP.md) fixes mid-word letter breaking, gives tracker names more space, and changes the version label. No database migration or setup is required.
