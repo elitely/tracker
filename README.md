@@ -1,3 +1,13 @@
+# Life Tracker V4.2.0 — Cloud Sync Edition
+
+**Start here:** [UPGRADE-V4.2.0.md](UPGRADE-V4.2.0.md) contains the complete Supabase setup, GitHub Pages upgrade, PC and Android enrollment, important backup and privacy procedures, and validation notes.
+
+The application now supports optional built-in Supabase cloud synchronization alongside its existing offline local storage and optional Syncthing folder mode. It requires a privately configured Supabase project and matching account on each device. The included [supabase-setup.sql](supabase-setup.sql) creates the authenticated revision database. No project credentials or personal records are included.
+
+## Previous release notes
+
+The historical release notes below describe older versions and their original behavior. Follow the V4.2.0 guide for the current upgrade.
+
 # Life Tracker V4.1.4 — Organized exports and individual records
 
 ## Organized ZIP exports
