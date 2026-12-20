@@ -1,3 +1,9 @@
+# Life Tracker V - 5.0 — Tracker name word-wrap patch
+
+**Latest update:** [UPGRADE-V5.0-WORD-WRAP.md](UPGRADE-V5.0-WORD-WRAP.md) fixes mid-word letter breaking, gives tracker names more space, and changes the version label. No database migration or setup is required.
+
+Previous release notes below.
+
 # Life Tracker V5.0 — Draggable trackers and subtasks
 
 **Start here:** [UPGRADE-V5.0.md](UPGRADE-V5.0.md) explains tracker drag handles, category and completed-list ordering, automatic saving and the three-file upgrade from V4.2.1. The existing Supabase project and data schema remain unchanged.
