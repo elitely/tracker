@@ -137,7 +137,9 @@ async function commit(c,expected,data){
 }
 function unchanged(c,local){return current(c)&&!editing()&&!staleTab&&equal(local,snapshot())}
 function apply(data){
- let before=state;state=normalize({...data,mainZoom:before.mainZoom});suppress=true;
+ // Detach nested task/checklist objects from the cached cloud snapshot.
+ // This prevents a locally mutated array from also changing the merge baseline.
+ let before=state;state=normalize({...clone(data),mainZoom:before.mainZoom});suppress=true;
  try{if(!persist()){state=before;throw Error('Could not save the cloud data on this device. Export a local backup.')}loadError=''}finally{suppress=false}
  if(view.startsWith('type:')&&!state.types.some(t=>'type:'+t.id===view))view='all';
 }

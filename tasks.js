@@ -147,16 +147,130 @@ function configureRecurrence(t,old,r){
 }
 
 function defaultTask(title=''){return {id:uid(),title,list:state.taskLists[filter]?filter:'',status:'todo',priority:'none',due:filter==='today'?today():'',start:'',created:today(),completed:'',notes:'',tags:isTagFilter(filter)?viewLabel(filter):'',repeat:'none',subtasks:[]}}
-function edit(t){let a=t||defaultTask();openDialog($('editor'),head(t?'Task details':'New task')+`<div class="modalbody"><div class="formgrid"><div class="wide"><label>Task title</label><input id="task-title" value="${esc(a.title)}" placeholder="What needs to be done?"></div>${t?`<div class="wide row"><button data-task="export-detail-md" data-id="${esc(t.id)}">Export MD</button><button data-task="export-detail-txt" data-id="${esc(t.id)}">Export TXT</button><span class="fieldhelp">Export current details and notes without saving changes.</span></div>`:''}<div><label>List / project</label><select id="task-list"><option value="">${esc(viewLabel('inbox'))}</option>${ls().map(l=>`<option value="${esc(l.id)}" ${a.list===l.id?'selected':''}>${esc(l.name)}</option>`).join('')}</select></div><div><label>Status</label><select id="task-status">${statuses.map(x=>`<option value="${x}" ${a.status===x?'selected':''}>${statusName[x]}</option>`).join('')}</select></div><div><label>Priority</label><select id="task-priority">${priorities.map(x=>`<option ${a.priority===x?'selected':''}>${x}</option>`).join('')}</select></div><div><label>Repeat</label><select id="task-repeat">${['none','daily','weekly','monthly','yearly','custom'].map(x=>`<option value="${x}" ${a.repeat===x?'selected':''}>${x==='custom'?'Custom…':x==='none'?'None':x[0].toUpperCase()+x.slice(1)+' (after completion)'}</option>`).join('')}</select></div>${recurrenceEditor(a)}<div><label>Start date</label><input type="date" id="task-start" value="${esc(a.start)}"></div><div><label>Due date</label><input type="date" id="task-due" value="${esc(a.due)}"></div><div class="wide"><label for="task-tags">Tags (comma separated)</label><input id="task-tags" value="${esc(a.tags)}" placeholder="e.g. Work, Family"><div class="task-tag-chip-list" id="task-tag-choices">${tagChips(a.tags)}</div></div><div class="wide"><label>Notes</label><button data-task="date-note" style="margin-bottom:6px">Insert today's date</button><textarea id="task-notes" class="task-notes">${esc(a.notes)}</textarea></div><div class="wide"><label>Subtasks</label><div id="task-subtasks">${(a.subtasks||[]).map(subrow).join('')}</div><button data-task="sub-add">＋ Add subtask</button></div></div><p class="fieldhelp">Created: ${esc(a.created)}${a.completed?' · Completed: '+esc(a.completed):''}</p><div class="footer">${t?`<button class="danger" data-task="delete" data-id="${esc(t.id)}">Delete</button><button data-task="duplicate" data-id="${esc(t.id)}">Duplicate</button>`:''}<button data-act="close">Cancel</button><button class="primary" data-task="save" data-id="${t?esc(t.id):''}">Save task</button></div></div>`,'task');$('task-title').focus();updateRecurrenceEditor()}
-function subrow(s){return `<div class="task-subrow" data-sub="${esc(s.id)}"><input type="checkbox" aria-label="Subtask completed" ${s.done?'checked':''}><input type="text" placeholder="Subtask" value="${esc(s.title)}"><button data-task="sub-remove" aria-label="Remove subtask">×</button></div>`}
+function edit(t){let a=t||defaultTask();openDialog($('editor'),head(t?'Task details':'New task')+`<div class="modalbody"><div class="formgrid"><div class="wide"><label>Task title</label><input id="task-title" value="${esc(a.title)}" placeholder="What needs to be done?"></div>${t?`<div class="wide row"><button data-task="export-detail-md" data-id="${esc(t.id)}">Export MD</button><button data-task="export-detail-txt" data-id="${esc(t.id)}">Export TXT</button><span class="fieldhelp">Export current details and notes without saving changes.</span></div>`:''}<div><label>List / project</label><select id="task-list"><option value="">${esc(viewLabel('inbox'))}</option>${ls().map(l=>`<option value="${esc(l.id)}" ${a.list===l.id?'selected':''}>${esc(l.name)}</option>`).join('')}</select></div><div><label>Status</label><select id="task-status">${statuses.map(x=>`<option value="${x}" ${a.status===x?'selected':''}>${statusName[x]}</option>`).join('')}</select></div><div><label>Priority</label><select id="task-priority">${priorities.map(x=>`<option ${a.priority===x?'selected':''}>${x}</option>`).join('')}</select></div><div><label>Repeat</label><select id="task-repeat">${['none','daily','weekly','monthly','yearly','custom'].map(x=>`<option value="${x}" ${a.repeat===x?'selected':''}>${x==='custom'?'Custom…':x==='none'?'None':x[0].toUpperCase()+x.slice(1)+' (after completion)'}</option>`).join('')}</select></div>${recurrenceEditor(a)}<div><label>Start date</label><input type="date" id="task-start" value="${esc(a.start)}"></div><div><label>Due date</label><input type="date" id="task-due" value="${esc(a.due)}"></div><div class="wide"><label for="task-tags">Tags (comma separated)</label><input id="task-tags" value="${esc(a.tags)}" placeholder="e.g. Work, Family"><div class="task-tag-chip-list" id="task-tag-choices">${tagChips(a.tags)}</div></div><div class="wide"><label>Notes</label><button data-task="date-note" style="margin-bottom:6px">Insert today's date</button><textarea id="task-notes" class="task-notes">${esc(a.notes)}</textarea></div><div class="wide"><label id="task-subtasks-label">Subtasks</label><p class="task-sub-hint" id="task-subtask-hint">Drag the grip to reorder, or focus it and use ↑ / ↓.</p><div id="task-subtasks" role="group" aria-labelledby="task-subtasks-label">${(a.subtasks||[]).map(subrow).join('')}</div><span id="task-subtask-announcement" class="task-sub-announcement" role="status" aria-live="polite"></span><button data-task="sub-add">＋ Add subtask</button></div></div><p class="fieldhelp">Created: ${esc(a.created)}${a.completed?' · Completed: '+esc(a.completed):''}</p><div class="footer">${t?`<button class="danger" data-task="delete" data-id="${esc(t.id)}">Delete</button><button data-task="duplicate" data-id="${esc(t.id)}">Duplicate</button>`:''}<button data-act="close">Cancel</button><button class="primary" data-task="save" data-id="${t?esc(t.id):''}">Save task</button></div></div>`,'task');$('task-title').focus();updateRecurrenceEditor()}
+function subrow(s){return `<div class="task-subrow" data-sub="${esc(s.id)}"><button type="button" class="task-sub-grip" draggable="false" aria-label="Reorder subtask" aria-describedby="task-subtask-hint" title="Drag to reorder, or use the arrow keys"><span aria-hidden="true">⠿</span></button><input type="checkbox" aria-label="Subtask completed" ${s.done?'checked':''}><input type="text" placeholder="Subtask" value="${esc(s.title)}"><button data-task="sub-remove" aria-label="Remove subtask">×</button></div>`}
+// BEGIN SUBTASK REORDER — pointer-based desktop/touch drag and keyboard movement.
+// The order of the original DOM rows is the draft order. Moving nodes instead
+// of rebuilding HTML keeps their IDs, typed text, checkboxes and draft values.
+function readTaskSubtasks(){return [...$('task-subtasks').children].map(row=>({id:row.dataset.sub,title:row.querySelector('input[type=text]').value.trim(),done:row.querySelector('input[type=checkbox]').checked})).filter(s=>s.title)}
+function moveSubtaskRow(list,row,position){
+ if(!list||row.parentElement!==list)return false;
+ const rows=[...list.children],index=rows.indexOf(row),others=rows.filter(r=>r!==row);
+ const to=Math.max(0,Math.min(others.length,position));
+ if(index===to)return false;
+ list.insertBefore(row,others[to]||null);
+ return true;
+}
+function announceSubtaskMove(list,row){
+ const live=$('task-subtask-announcement');
+ if(live)live.textContent='Subtask moved to position '+([...list.children].indexOf(row)+1)+' of '+list.children.length+'.';
+}
+let subtaskDrag=null;
+function validSubtaskDrag(d){return d&&d.list.isConnected&&d.row.parentElement===d.list&&d.dialog.open}
+function subtaskDropIndex(d,y){
+ const others=[...d.list.children].filter(r=>r!==d.row);
+ let position=others.findIndex(r=>{const box=r.getBoundingClientRect();return y<box.top+box.height/2});
+ return position<0?others.length:position;
+}
+function clearSubtaskMarker(d){
+ if(d.marker)d.marker.classList.remove('task-sub-before','task-sub-after');
+ d.marker=null;
+}
+function markSubtaskDrop(d){
+ if(!validSubtaskDrag(d))return;
+ const position=subtaskDropIndex(d,d.y),index=[...d.list.children].indexOf(d.row);
+ if(position===d.position&&d.marker?.isConnected)return;
+ clearSubtaskMarker(d);d.position=position;
+ if(position===index)return;
+ const others=[...d.list.children].filter(r=>r!==d.row);
+ d.marker=others[position]||others.at(-1);
+ if(d.marker)d.marker.classList.add(position<others.length?'task-sub-before':'task-sub-after');
+}
+function insideSubtaskDialog(d){
+ const box=d.dialog.getBoundingClientRect();
+ return d.x>=box.left&&d.x<=box.right&&d.y>=Math.max(0,box.top)&&d.y<=Math.min(window.innerHeight,box.bottom);
+}
+function stepSubtaskScroll(){
+ const d=subtaskDrag;if(!d||!d.active)return;
+ if(!validSubtaskDrag(d)){endSubtaskDrag(false);return}
+ const box=d.dialog.getBoundingClientRect(),top=Math.max(0,box.top),bottom=Math.min(window.innerHeight,box.bottom),edge=Math.min(64,(bottom-top)/4);
+ let delta=0;
+ if(d.x>=box.left-20&&d.x<=box.right+20&&d.y>=top-20&&d.y<=bottom+20){
+  if(d.y<top+edge)delta=-Math.min(18,Math.max(0,(top+edge-d.y)/3));
+  else if(d.y>bottom-edge)delta=Math.min(18,Math.max(0,(d.y-(bottom-edge))/3));
+ }
+ if(delta){
+  const before=d.dialog.scrollTop;d.dialog.scrollTop+=delta;
+  if(d.dialog.scrollTop!==before)markSubtaskDrop(d);
+ }
+ d.frame=requestAnimationFrame(stepSubtaskScroll);
+}
+function endSubtaskDrag(commit){
+ const d=subtaskDrag;if(!d)return;
+ // Clear state before releasing pointer capture; lostpointercapture may fire.
+ subtaskDrag=null;
+ if(d.frame)cancelAnimationFrame(d.frame);
+ clearSubtaskMarker(d);d.row.classList.remove('task-sub-dragging');
+ try{if(d.handle.hasPointerCapture(d.pointer))d.handle.releasePointerCapture(d.pointer)}catch{}
+ if(commit&&d.active&&validSubtaskDrag(d)&&insideSubtaskDialog(d)&&moveSubtaskRow(d.list,d.row,d.position)){
+  announceSubtaskMove(d.list,d.row);
+  d.handle.focus({preventScroll:true});
+ }
+}
+document.addEventListener('pointerdown',e=>{
+ const handle=e.target.closest('.task-sub-grip');
+ if(!handle||e.button!==0||e.isPrimary===false||subtaskDrag)return;
+ const row=handle.closest('.task-subrow'),list=$('task-subtasks'),dialog=$('editor');
+ if(!row||!list||row.parentElement!==list||list.children.length<2||!dialog.open)return;
+ e.preventDefault();
+ handle.focus({preventScroll:true});
+ const index=[...list.children].indexOf(row);
+ subtaskDrag={handle,row,list,dialog,pointer:e.pointerId,startX:e.clientX,startY:e.clientY,x:e.clientX,y:e.clientY,position:index,active:false,frame:0,marker:null};
+ try{handle.setPointerCapture(e.pointerId)}catch{}
+});
+document.addEventListener('pointermove',e=>{
+ const d=subtaskDrag;if(!d||e.pointerId!==d.pointer)return;
+ if(!validSubtaskDrag(d)){endSubtaskDrag(false);return}
+ d.x=e.clientX;d.y=e.clientY;
+ if(!d.active){
+  if(Math.abs(d.y-d.startY)<5)return;
+  d.active=true;d.row.classList.add('task-sub-dragging');d.frame=requestAnimationFrame(stepSubtaskScroll);
+ }
+ e.preventDefault();markSubtaskDrop(d);
+},{passive:false});
+document.addEventListener('pointerup',e=>{
+ const d=subtaskDrag;if(!d||e.pointerId!==d.pointer)return;
+ d.x=e.clientX;d.y=e.clientY;
+ if(d.active){e.preventDefault();markSubtaskDrop(d)}
+ endSubtaskDrag(true);
+});
+for(const event of ['pointercancel','lostpointercapture']){
+ document.addEventListener(event,e=>{if(subtaskDrag&&e.pointerId===subtaskDrag.pointer)endSubtaskDrag(false)});
+}
+document.addEventListener('keydown',e=>{
+ if(subtaskDrag&&e.key==='Escape'){e.preventDefault();e.stopPropagation();endSubtaskDrag(false);return}
+ const handle=e.target.closest('.task-sub-grip');
+ if(!handle||subtaskDrag||!['ArrowUp','ArrowDown','Home','End'].includes(e.key))return;
+ const row=handle.closest('.task-subrow'),list=$('task-subtasks');
+ if(!list||row?.parentElement!==list)return;
+ e.preventDefault();
+ const index=[...list.children].indexOf(row);
+ const position=e.key==='Home'?0:e.key==='End'?list.children.length-1:index+(e.key==='ArrowUp'?-1:1);
+ if(moveSubtaskRow(list,row,position)){
+  announceSubtaskMove(list,row);handle.focus({preventScroll:true});handle.scrollIntoView({block:'nearest',inline:'nearest'});
+ }
+});
+$('editor').addEventListener('close',()=>endSubtaskDrag(false));
+window.addEventListener('blur',()=>endSubtaskDrag(false));
+// END SUBTASK REORDER
 function nextDue(d,r){if(r==='daily')return shift(d,1);if(r==='weekly')return shift(d,7);let x=dateObj(d),day=x.getDate();x.setDate(1);if(r==='monthly')x.setMonth(x.getMonth()+1);else x.setFullYear(x.getFullYear()+1);let last=new Date(x.getFullYear(),x.getMonth()+1,0).getDate();x.setDate(Math.min(day,last));return localDate(x)}
 function complete(t){t.status='done';t.completed=today();if(t.repeat&&t.repeat!=='none'&&t.repeat!=='custom'){let id=t.id+'-next-'+t.completed;if(!state.tasks[id])state.tasks[id]={...t,id,created:today(),start:'',due:nextDue(t.due&&t.due>today()?t.due:today(),t.repeat),status:'todo',completed:'',subtasks:(t.subtasks||[]).map(s=>({...s,done:false}))}}}
-function saveEdit(id){let old=id?task(id):defaultTask(),title=$('task-title').value.trim();if(!title)throw Error('Enter a task title.');let start=$('task-start').value,due=$('task-due').value;if(start&&due&&start>due&&($('task-repeat').value!=='custom'||old.seriesId))throw Error('Due date cannot precede start date.');let t={...old,title,list:$('task-list').value,priority:$('task-priority').value,repeat:$('task-repeat').value,start,due,tags:$('task-tags').value,notes:$('task-notes').value,subtasks:[...$('task-subtasks').children].map(x=>({id:x.dataset.sub,title:x.querySelector('input[type=text]').value.trim(),done:x.querySelector('input[type=checkbox]').checked})).filter(x=>x.title),status:$('task-status').value};if(t.repeat==='custom')configureRecurrence(t,old,readRecurrence());else if(old.seriesId){if(!confirm('Stop this custom recurring schedule? Existing copies will be kept.'))return;stopSeries(old.seriesId);delete t.seriesId;delete t.occurrence}if(t.status==='done'&&old.status!=='done')complete(t);else if(t.status!=='done')t.completed='';state.tasks[t.id]=t;$('editor').close();save();notify('Task saved')}
+function saveEdit(id){let old=id?task(id):defaultTask(),title=$('task-title').value.trim();if(!title)throw Error('Enter a task title.');let start=$('task-start').value,due=$('task-due').value;if(start&&due&&start>due&&($('task-repeat').value!=='custom'||old.seriesId))throw Error('Due date cannot precede start date.');let t={...old,title,list:$('task-list').value,priority:$('task-priority').value,repeat:$('task-repeat').value,start,due,tags:$('task-tags').value,notes:$('task-notes').value,subtasks:readTaskSubtasks(),status:$('task-status').value};if(t.repeat==='custom')configureRecurrence(t,old,readRecurrence());else if(old.seriesId){if(!confirm('Stop this custom recurring schedule? Existing copies will be kept.'))return;stopSeries(old.seriesId);delete t.seriesId;delete t.occurrence}if(t.status==='done'&&old.status!=='done')complete(t);else if(t.status!=='done')t.completed='';state.tasks[t.id]=t;$('editor').close();save();notify('Task saved')}
 function listDialog(l){openDialog($('editor'),head(l?'Edit list / project':'New list / project')+`<div class="modalbody"><label>List name</label><input id="task-list-name" value="${esc(l?.name||'')}"><label for="task-list-color" style="margin-top:14px">Project color</label><input class="task-tag-color-field" type="color" id="task-list-color" value="${esc(projectColor(l))}"><div class="footer">${l?`<button class="danger" data-task="delete-list" data-id="${esc(l.id)}">Delete list</button>`:''}<button class="primary" data-task="save-list" data-id="${esc(l?.id||'')}">Save list</button></div></div>`)}
 function exportTaskEditor(t,format){
  let title=$('task-title').value.trim();if(!title)throw Error('Enter a task title first.');
  let status=$('task-status').value,repeat=$('task-repeat').value;
- let draft={...t,title,list:$('task-list').value,status,priority:$('task-priority').value,repeat,start:$('task-start').value,due:$('task-due').value,tags:$('task-tags').value,notes:$('task-notes').value,completed:status==='done'?t.completed:'',subtasks:[...$('task-subtasks').children].map(x=>({id:x.dataset.sub,title:x.querySelector('input[type=text]').value.trim(),done:x.querySelector('input[type=checkbox]').checked})).filter(x=>x.title)};
+ let draft={...t,title,list:$('task-list').value,status,priority:$('task-priority').value,repeat,start:$('task-start').value,due:$('task-due').value,tags:$('task-tags').value,notes:$('task-notes').value,completed:status==='done'?t.completed:'',subtasks:readTaskSubtasks()};
  let rule=repeat==='custom'?readRecurrence():null;if(rule&&!validateRule(rule))throw Error('Choose a valid custom repeat schedule before exporting.');
  if(repeat!=='custom'){delete draft.seriesId;delete draft.occurrence}
  window.lifeExport.exportTask(draft,format,{project:listName(draft.list),rule,draft:true})

@@ -1,3 +1,9 @@
+# Life Tracker V4.2.1 — Draggable subtasks
+
+**Upgrade:** [UPGRADE-V4.2.1.md](UPGRADE-V4.2.1.md) explains the new drag handles, touch/keyboard reordering, and the five-file upgrade. Existing Supabase setup and data remain unchanged.
+
+For a brand-new Supabase setup, follow [UPGRADE-V4.2.0.md](UPGRADE-V4.2.0.md). Previous release notes below.
+
 # Life Tracker V4.2.0 — Cloud Sync Edition
 
 **Start here:** [UPGRADE-V4.2.0.md](UPGRADE-V4.2.0.md) contains the complete Supabase setup, GitHub Pages upgrade, PC and Android enrollment, important backup and privacy procedures, and validation notes.
