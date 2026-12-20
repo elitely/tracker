@@ -1,3 +1,14 @@
+# Life Tracker V - 5.2 — Compact mobile layout
+
+**Current release:** [UPGRADE-V5.2.md](UPGRADE-V5.2.md).
+See [CHANGELOG.md](CHANGELOG.md) or Workspace → Version history for what changed in every release.
+
+V - 5.0: draggable trackers. V - 5.1: whole-word wrapping (retrospective numbering). V - 5.2: compact phone layout and visible version history.
+
+The app version changed, but the existing data schema, cloud configuration and prior data remain unchanged.
+
+## Previous release notes (historical labels)
+
 # Life Tracker V - 5.0 — Compact mobile tracker view
 
 **Latest update:** [UPGRADE-V5.0-MOBILE-COMPACT.md](UPGRADE-V5.0-MOBILE-COMPACT.md) reduces the phone tracker-name column width without breaking words or changing the desktop layout, existing data or Supabase project.

@@ -1,6 +1,21 @@
 /* Local file transfer only. Syncthing, not this app, transfers files. */
 (()=>{'use strict';
 const META='lt31-file-sync', DB='lt31-folder-handle', FORMAT='life-tracker-file-revision-1', PREFIX='life-tracker-rev-';
+// BEGIN APP RELEASES: newest first. This is the app release version, not the data schema.
+const APP_RELEASES=[
+ {version:'5.2',title:'Compact mobile tracker layout',changes:['Narrower phone tracker column and smaller gaps around the grip and icon.','Whole-word wrapping retained; note icon moved below the tracker icon on phones.','Added an in-app version history and a distinct version number for each release.']},
+ {version:'5.1',title:'Whole-word wrapping',changes:['Fixed tracker names breaking between letters; reserved more room for names.','Changed the displayed version label style to V - 5.0.'],legacyLabel:true},
+ {version:'5.0',title:'Draggable trackers',changes:['Reorder tracker rows on PC and mobile, including filtered and completed lists.','Tracker order saves automatically and syncs through Supabase.']},
+ {version:'4.2.1',title:'Draggable subtasks',changes:['Reorder subtasks by dragging or using keyboard controls.','Preserved subtask text, checkboxes, IDs and cloud synchronization.']},
+ {version:'4.2.0',title:'Supabase cloud synchronization',changes:['Added authenticated PC/mobile cloud sync, offline editing and revision history.','Retained JSON backups, conflict review and optional Syncthing.']}
+];
+const APP_VERSION='V - '+APP_RELEASES[0].version;
+function versionHistoryDialog(){
+ $('sidebar').classList.remove('open');
+ openDialog($('editor'),head('Version history',true)+`<div class="modalbody" id="workspace-options"><p class="sync-help">Current release: <b>${esc(APP_VERSION)}</b>. Application versions are independent of the cloud data schema.</p>${APP_RELEASES.map((r,i)=>`<div class="sync-card"><b>V - ${esc(r.version)} · ${esc(r.title)}${i===0?' (current)':''}</b><ul style="margin:8px 0 0;padding-left:20px;line-height:1.6">${r.changes.map(c=>`<li>${esc(c)}</li>`).join('')}</ul>${r.legacyLabel?'<p class="sync-help">The original word-wrap download was still labeled 5.0. It is recorded here as 5.1.</p>':''}</div>`).join('')}</div>`);
+}
+// END APP RELEASES
+
 let meta={};try{meta=JSON.parse(localStorage.getItem(META)||'{}')||{}}catch{};
 const cloudActive=()=>{try{return JSON.parse(localStorage.getItem('lt-cloud-config-v1')||'{}').enabled===true}catch{return false}};
 let missingFiles=[],folder=null,busy=false,conflict=null,suppress=false,timer,installPrompt=null,status='Local only · No folder linked',kind='',initializing=true,authorizing=false,accessState='unknown',installed=matchMedia('(display-mode: standalone)').matches;
@@ -30,7 +45,8 @@ function workspaceDialog(){
  <button class="workspace-option" data-act="file-sync-settings"><span class="workspace-option-icon" aria-hidden="true">⇄</span><span class="workspace-option-copy"><span class="workspace-option-title">Syncthing sync</span><span class="sync-indicator" id="sync-indicator" data-state="${esc(kind)}" role="status">${esc(cloudActive()?'Paused while cloud sync is enabled':status)}</span></span><span class="workspace-chevron" aria-hidden="true">›</span></button>
  <button id="file-reconnect-side" class="primary sync-reconnect hidden" data-act="file-reconnect">Reconnect folder</button>
  <button class="workspace-option install-link ${installed?'hidden':''}" id="install-btn" data-act="install-app"><span class="workspace-option-icon" aria-hidden="true">↓</span><span class="workspace-option-copy"><span class="workspace-option-title">Install Life Tracker</span></span><span class="workspace-chevron" aria-hidden="true">›</span></button>
- <div class="workspace-info"><span><span class="local-dot">●</span> Local storage · Offline capable</span><span>V - 5.0</span></div>
+ <button class="workspace-option" data-act="version-history"><span class="workspace-option-icon" aria-hidden="true">▤</span><span class="workspace-option-copy"><span class="workspace-option-title">Version history</span><span class="sync-indicator">${esc(APP_VERSION)} · ${esc(APP_RELEASES[0].title)}</span></span><span class="workspace-chevron" aria-hidden="true">›</span></button>
+ <div class="workspace-info"><span><span class="local-dot">●</span> Local storage · Offline capable</span><span>${esc(APP_VERSION)}</span></div>
  </div></div>`);
  renderAccessControls();
 }
@@ -131,7 +147,7 @@ window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installProm
 async function install(){if(installPrompt){await installPrompt.prompt();installPrompt=null}else notify('In Chrome: menu → Add to Home screen / Install app.')}
 if('serviceWorker' in navigator&&isSecureContext&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').catch(e=>console.warn('Offline cache:',e));
 let collapsed=false;try{collapsed=localStorage.getItem('lt3-sidebar-collapsed')==='true'}catch{};document.querySelector('.shell').classList.toggle('collapsed',collapsed);
-document.addEventListener('click',async e=>{let b=e.target.closest('[data-act]');if(!b)return;try{switch(b.dataset.act){case'collapse-sidebar':collapsed=!collapsed;document.querySelector('.shell').classList.toggle('collapsed',collapsed);try{localStorage.setItem('lt3-sidebar-collapsed',String(collapsed))}catch{};break;case'workspace-settings':workspaceDialog();break;case'file-sync-settings':$('sidebar').classList.remove('open');dialog();break;case'file-link':await link();break;case'file-reselect':await link(true);break;case'file-authorize':case'file-reconnect':case'file-sync-now':await authorize();break;case'file-reset':await reset();break;case'file-unlink':await unlink();break;case'file-use-remote':await resolve(true);break;case'file-keep-local':await resolve(false);break;case'file-backup':exportData('json');break;case'file-download-received':{let r=conflict?.heads.find(h=>h.rev===$('file-choice')?.value);if(r)download('received-'+r.rev+'.json',JSON.stringify({...r.state,mainZoom:100},null,2),'application/json');break}case'install-app':await install();break}}catch(err){if(err.name!=='AbortError')notify(err.message,true)}});
+document.addEventListener('click',async e=>{let b=e.target.closest('[data-act]');if(!b)return;try{switch(b.dataset.act){case'collapse-sidebar':collapsed=!collapsed;document.querySelector('.shell').classList.toggle('collapsed',collapsed);try{localStorage.setItem('lt3-sidebar-collapsed',String(collapsed))}catch{};break;case'workspace-settings':workspaceDialog();break;case'version-history':versionHistoryDialog();break;case'file-sync-settings':$('sidebar').classList.remove('open');dialog();break;case'file-link':await link();break;case'file-reselect':await link(true);break;case'file-authorize':case'file-reconnect':case'file-sync-now':await authorize();break;case'file-reset':await reset();break;case'file-unlink':await unlink();break;case'file-use-remote':await resolve(true);break;case'file-keep-local':await resolve(false);break;case'file-backup':exportData('json');break;case'file-download-received':{let r=conflict?.heads.find(h=>h.rev===$('file-choice')?.value);if(r)download('received-'+r.rev+'.json',JSON.stringify({...r.state,mainZoom:100},null,2),'application/json');break}case'install-app':await install();break}}catch(err){if(err.name!=='AbortError')notify(err.message,true)}});
 document.addEventListener('change',e=>{if(e.target.id==='file-auto-clean'){meta.autoClean=e.target.checked;saveMeta();if(meta.autoClean)sync()}});
 let hold=null,held=false,startX=0,startY=0;document.addEventListener('pointerdown',e=>{let b=e.target.closest('.tick');if(!b||e.pointerType!=='touch')return;held=false;startX=e.clientX;startY=e.clientY;clearTimeout(hold);hold=setTimeout(()=>{held=true;editValue(metric(b.dataset.id),b.dataset.date)},550)});document.addEventListener('pointermove',e=>{if(Math.hypot(e.clientX-startX,e.clientY-startY)>9)clearTimeout(hold)});for(let n of ['pointerup','pointercancel'])document.addEventListener(n,()=>clearTimeout(hold));document.addEventListener('click',e=>{if(held&&e.target.closest('.tick')){held=false;e.preventDefault();e.stopImmediatePropagation()}},true);
 })();
