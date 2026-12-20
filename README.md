@@ -1,3 +1,11 @@
+# Life Tracker V5.0 — Draggable trackers and subtasks
+
+**Start here:** [UPGRADE-V5.0.md](UPGRADE-V5.0.md) explains tracker drag handles, category and completed-list ordering, automatic saving and the three-file upgrade from V4.2.1. The existing Supabase project and data schema remain unchanged.
+
+The complete V4.2.1 subtask ordering feature is retained. For a new cloud project, follow [UPGRADE-V4.2.0.md](UPGRADE-V4.2.0.md).
+
+## Previous release notes
+
 # Life Tracker V4.2.1 — Draggable subtasks
 
 **Upgrade:** [UPGRADE-V4.2.1.md](UPGRADE-V4.2.1.md) explains the new drag handles, touch/keyboard reordering, and the five-file upgrade. Existing Supabase setup and data remain unchanged.
