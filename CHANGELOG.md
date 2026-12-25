@@ -4,6 +4,12 @@ Each released update has a distinct application version. Releases are listed
 newest first. Application versions do not change the existing cloud/backup
 data schema.
 
+## V - 6.0 — Outliner
+- Added topic and subject outlines, nested branches, completion, notes and search.
+- Added a mobile editor with a separate subject picker and touch controls.
+- Added Markdown, text and OPML downloads with topic and subject names.
+- Full JSON backups, cloud sync and folder sync now include outlines.
+
 ## V - 5.6 — Carry recurring subtask progress
 - Recurring main tasks retain checked and unchecked subtask states when new copies are generated.
 - Custom recurrence templates carry checked states forward; matching checked items transfer to already-generated later unfinished occurrences upon main-task completion.

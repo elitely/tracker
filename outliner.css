@@ -1,0 +1,57 @@
+.mode-switch{display:grid;grid-template-columns:1fr 1fr}
+.mode-switch #mode-outline{grid-column:1/-1}
+.ol-layout{display:grid;grid-template-columns:clamp(175px,20vw,265px) minmax(0,1fr);min-height:calc(100dvh - 52px)}
+.ol-sub{padding:10px 14px 20px 0;border-right:1px solid var(--line);position:sticky;top:0;align-self:start;max-height:98dvh;overflow:auto}
+.ol-head,.ol-top,.ol-title,.ol-tools,.ol-item,.ol-bar{display:flex;align-items:center;gap:5px}
+.ol-head{font-weight:650;font-size:.91em;margin:4px 0 10px;padding-left:7px}
+.ol-head button:first-of-type,.ol-spacer{margin-left:auto}
+.ol-item{border-radius:6px;margin:2px 0;gap:0}
+.ol-item button,.ol-head button,.ol-overview{padding:8px}
+.ol-name,.ol-overview{display:flex;flex:1;min-width:0;align-items:center;justify-content:space-between;text-align:left;gap:5px;white-space:normal;overflow-wrap:anywhere;font-size:.93em}
+.ol-name span{min-width:0}
+.ol-overview{width:100%;margin-bottom:10px}
+.ol-name small,#ol-save,.ol-crumb{color:var(--muted)}
+.ol-item:hover,.ol-overview:hover,.ol-bar button:hover{background:color-mix(in srgb,var(--select) 55%,transparent)}
+#outline-nav .picked,#outline-page .picked{background:var(--select);color:var(--active-ink,#164d71);box-shadow:inset 3px 0 var(--blue)}
+.ol-doc{min-width:0;display:flex;flex-direction:column;padding-left:clamp(12px,2.4vw,44px)}
+.ol-top{border-bottom:1px solid var(--line);padding:4px 0 10px}
+.ol-paper{width:100%;max-width:880px;margin:18px auto;flex:1;min-width:0}
+.ol-title{justify-content:space-between}
+.ol-title h1{font-size:1.55em;overflow-wrap:anywhere;margin:5px 0 12px;min-width:0}
+.ol-crumb{font-size:.85em;padding:3px 0;white-space:normal;overflow-wrap:anywhere;text-align:left}
+.ol-tools{margin-bottom:20px;flex-wrap:wrap}
+.ol-tools input{flex:1;min-width:100px;max-width:300px;font-size:.88em}
+.ol-tools button{padding:6px;font-size:.82em}
+.ol-row{display:grid;grid-template-columns:21px 26px minmax(0,1fr);align-items:start;padding-left:min(calc(var(--depth)*24px),45%);position:relative;scroll-margin-block:60px 100px;border-radius:5px}
+.ol-row:before{content:"";position:absolute;inset:0 auto 0 0;width:min(calc(var(--depth)*24px),45%);background:repeating-linear-gradient(to right,transparent 0 11px,var(--line) 11px 12px,transparent 12px 24px)}
+.ol-row.current{background:color-mix(in srgb,var(--select) 31%,transparent)}
+#outline-page .ol-row textarea{display:block;resize:none;min-height:0;max-height:none;overflow:hidden;line-height:1.55;font:inherit;line-height:1.55;width:100%;padding:6px 3px;border:0;background:transparent;color:inherit;outline:none;box-shadow:none;overflow-wrap:anywhere}
+#outline-page .ol-row textarea[data-field=note]{color:var(--muted);font-size:.9em;padding-top:0}
+#outline-page .checked textarea[data-field=text]{color:var(--muted);text-decoration:line-through}
+.ol-row button{height:calc(1.55em + 12px);padding:0;color:var(--muted)}
+.ol-dot{font-size:.88em}
+.ol-row.checked .ol-dot{color:var(--blue-dark)}
+.ol-add{color:var(--blue-dark);margin:10px 0}
+.ol-bar{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:6px 0 max(6px,env(safe-area-inset-bottom));justify-content:center;gap:0;z-index:2}
+.ol-bar button{font-size:1.22em;padding:4px;flex:1;max-width:52px;min-height:40px;min-width:0}
+.ol-bar button:disabled{opacity:.32;cursor:default}
+.ol-empty{text-align:center;padding:14vh 0}
+.ol-empty button.primary{background:var(--blue-dark);color:white}
+#outline-page .ol-phone{display:none}
+#ol-export select{margin-bottom:14px}
+@media(max-width:800px){
+ .ol-layout{display:block;min-height:0}
+ .ol-doc{padding:0;min-height:calc(100dvh - 34px)}
+ .ol-sub,.browsing .ol-doc{display:none}
+ .browsing .ol-sub{display:block;position:static;border:0;padding:4px;max-height:none}
+ #outline-page .ol-phone{display:block}
+ .ol-paper{margin:12px auto}
+ .ol-top{gap:2px}
+ .ol-top button{padding:7px}
+ #ol-save{font-size:.71em}
+ .ol-row{grid-template-columns:22px 24px minmax(0,1fr);padding-left:min(calc(var(--depth)*17px),35%)}
+ .ol-row:before{width:min(calc(var(--depth)*17px),35%);background:repeating-linear-gradient(to right,transparent 0 8px,var(--line) 8px 9px,transparent 9px 17px)}
+ .ol-bar button,.ol-item button,.ol-head button{min-height:44px}
+ #outline-page .ol-row textarea,.ol-tools input{font-size:max(16px,1em)}
+ .ol-tools button{padding:5px}
+}
