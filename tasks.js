@@ -130,9 +130,37 @@ function occurrenceOnOrAfter(r,target){
 function nextOccurrence(r,d){let next=fromSerial(serial(d)+1);return next?occurrenceOnOrAfter(r,next):''}
 function recurrenceRule(t){return t?.seriesId&&state.taskRecurrences?.[t.seriesId]?.rule}
 function recurrenceLabel(t){let r=recurrenceRule(t);if(!r||!validateRule(r))return t.repeat==='custom'?'Custom schedule':t.repeat||'none';let label='Every '+(r.every===1?'':r.every+' ')+(r.every===1?r.unit.slice(0,-1):r.unit);if(r.unit==='weeks')label+=' · '+[...new Set(r.days)].sort((a,b)=>a-b).map(d=>recurrenceDays[d]).join(', ');return label}
-function recurrenceTemplate(t){return {title:t.title,list:t.list||'',priority:t.priority||'none',tags:t.tags||'',notes:t.notes||'',subtasks:(t.subtasks||[]).map(s=>({...s,done:false}))}}
+// Copy checklist rows rather than sharing objects between occurrences. A
+// recurring main task starts open, while its checklist retains its progress.
+function copySubtasks(items){return (items||[]).map(s=>({...s,done:!!s.done}))}
+function recurrenceTemplate(t,old,previous){
+ let subtasks=copySubtasks(t.subtasks);
+ if(old&&previous){
+  const before=new Map((old.subtasks||[]).map(s=>[s.id,!!s.done]));
+  const checked=new Set((previous.subtasks||[]).filter(s=>s.done).map(s=>s.id));
+  // Saving an older copy without changing a checkbox must not erase progress
+  // carried into the series template. An explicit edit to a check is respected.
+  subtasks=subtasks.map(s=>before.has(s.id)&&before.get(s.id)===s.done&&checked.has(s.id)?{...s,done:true}:s);
+ }
+ return {title:t.title,list:t.list||'',priority:t.priority||'none',tags:t.tags||'',notes:t.notes||'',subtasks}
+}
 function recurrenceInstances(id){return ts().filter(x=>x.seriesId===id)}
-function makeOccurrence(id,record,date){return {...record.template,id:id+'-occ-'+date,seriesId:id,occurrence:date,repeat:'custom',created:date,start:'',due:date,completed:'',status:'todo',subtasks:(record.template.subtasks||[]).map(s=>({...s,done:false}))}}
+// Carry checked IDs only. Preserve independently checked rows, text, order,
+// removed rows and task metadata in copies that already exist.
+function carryCheckedSubtasks(source,target){
+ const checked=new Set((source.subtasks||[]).filter(s=>s.done&&s.id).map(s=>s.id));
+ if(!checked.size||!Array.isArray(target.subtasks))return;
+ if(target.subtasks.some(s=>!s.done&&checked.has(s.id)))target.subtasks=target.subtasks.map(s=>!s.done&&checked.has(s.id)?{...s,done:true}:s)
+}
+function carryCustomProgress(t){
+ let record=t.seriesId&&state.taskRecurrences?.[t.seriesId];if(!record)return;
+ if(record.template)carryCheckedSubtasks(t,record.template);
+ if(!validDate(t.occurrence))return;
+ for(let future of recurrenceInstances(t.seriesId)){
+  if(future.id!==t.id&&future.status!=='done'&&validDate(future.occurrence)&&future.occurrence>t.occurrence)carryCheckedSubtasks(t,future)
+ }
+}
+function makeOccurrence(id,record,date){return {...record.template,id:id+'-occ-'+date,seriesId:id,occurrence:date,repeat:'custom',created:date,start:'',due:date,completed:'',status:'todo',subtasks:copySubtasks(record.template.subtasks)}}
 // A stable series/date ID avoids duplicate occurrences when devices generate the same copy.
 function processRecurring(day=today()){
  let changed=false;
@@ -171,7 +199,7 @@ function configureRecurrence(t,old,r){
  if(record){
   let oldRule=record.rule;let changed=!validateRule(oldRule)||['every','unit','anchor','end','policy'].some(k=>oldRule[k]!==r[k])||[...oldRule.days].sort().join(',')!==[...r.days].sort().join(',');
   if(changed){let first=occurrenceOnOrAfter(r,today());record.through=first?fromSerial(serial(first)-1):today()}
-  record.rule=r;record.template=recurrenceTemplate(t);t.seriesId=id;t.occurrence=old.occurrence;return
+  record.rule=r;record.template=recurrenceTemplate(t,old,record.template);t.seriesId=id;t.occurrence=old.occurrence;return
  }
  let first=occurrenceOnOrAfter(r,r.policy==='keep'?r.anchor:today());if(!first)throw Error('The schedule has no occurrence before its end date.');
  id=t.id; t.seriesId=id;t.occurrence=first;t.start='';t.due=first;
@@ -417,7 +445,15 @@ $('editor').addEventListener('close',()=>endSubtaskDrag(false));
 window.addEventListener('blur',()=>endSubtaskDrag(false));
 // END SUBTASK REORDER
 function nextDue(d,r){if(r==='daily')return shift(d,1);if(r==='weekly')return shift(d,7);let x=dateObj(d),day=x.getDate();x.setDate(1);if(r==='monthly')x.setMonth(x.getMonth()+1);else x.setFullYear(x.getFullYear()+1);let last=new Date(x.getFullYear(),x.getMonth()+1,0).getDate();x.setDate(Math.min(day,last));return localDate(x)}
-function complete(t){t.status='done';t.completed=today();if(t.repeat&&t.repeat!=='none'&&t.repeat!=='custom'){let id=t.id+'-next-'+t.completed;if(!state.tasks[id])state.tasks[id]={...t,id,created:today(),start:'',due:nextDue(t.due&&t.due>today()?t.due:today(),t.repeat),status:'todo',completed:'',subtasks:(t.subtasks||[]).map(s=>({...s,done:false}))}}}
+function complete(t){
+ t.status='done';t.completed=today();
+ if(t.repeat==='custom'){carryCustomProgress(t);return}
+ if(t.repeat&&t.repeat!=='none'){
+  let id=t.id+'-next-'+t.completed,next=state.tasks[id];
+  if(!next)state.tasks[id]={...t,id,created:t.completed,start:'',due:nextDue(t.due&&t.due>t.completed?t.due:t.completed,t.repeat),status:'todo',completed:'',subtasks:copySubtasks(t.subtasks)};
+  else if(next.status!=='done')carryCheckedSubtasks(t,next)
+ }
+}
 function saveEdit(id){let old=id?task(id):defaultTask(),title=$('task-title').value.trim();if(!title)throw Error('Enter a task title.');let start=$('task-start').value,due=$('task-due').value;if(start&&due&&start>due&&($('task-repeat').value!=='custom'||old.seriesId))throw Error('Due date cannot precede start date.');let t={...old,title,list:$('task-list').value,priority:$('task-priority').value,repeat:$('task-repeat').value,start,due,tags:$('task-tags').value,notes:$('task-notes').value,subtasks:readTaskSubtasks(),status:$('task-status').value};if(t.repeat==='custom')configureRecurrence(t,old,readRecurrence());else if(old.seriesId){if(!confirm('Stop this custom recurring schedule? Existing copies will be kept.'))return;stopSeries(old.seriesId);delete t.seriesId;delete t.occurrence}if(t.status==='done'&&old.status!=='done')complete(t);else if(t.status!=='done')t.completed='';state.tasks[t.id]=t;$('editor').close();save();notify('Task saved')}
 function listDialog(l){openDialog($('editor'),head(l?'Edit list / project':'New list / project')+`<div class="modalbody"><label>List name</label><input id="task-list-name" value="${esc(l?.name||'')}"><label for="task-list-color" style="margin-top:14px">Project color</label><input class="task-tag-color-field" type="color" id="task-list-color" value="${esc(projectColor(l))}"><div class="footer">${l?`<button class="danger" data-task="delete-list" data-id="${esc(l.id)}">Delete list</button>`:''}<button class="primary" data-task="save-list" data-id="${esc(l?.id||'')}">Save list</button></div></div>`)}
 function exportTaskEditor(t,format){

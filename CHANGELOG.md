@@ -4,6 +4,13 @@ Each released update has a distinct application version. Releases are listed
 newest first. Application versions do not change the existing cloud/backup
 data schema.
 
+## V - 5.6 — Carry recurring subtask progress
+- Recurring main tasks retain checked and unchecked subtask states when new copies are generated.
+- Custom recurrence templates carry checked states forward; matching checked items transfer to already-generated later unfinished occurrences upon main-task completion.
+- Existing later copies keep their independently checked items, other row edits and order; completed history is untouched.
+- Manual Duplicate still creates an independent, unchecked checklist.
+- Updated version history and service-worker cache to 5.6. No data schema change.
+
 ## V - 5.5 — Upcoming planning horizons
 - Restored the Upcoming sidebar label, including migration of the former Next 3 Months default.
 - Upcoming uses three non-overlapping future date groups in Board and List views: up to 3 months, after 3 through 6 months, and after 6 months through 1 year.

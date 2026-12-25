@@ -1,10 +1,11 @@
-# Life Tracker V - 5.5 — Upcoming planning horizons
+# Life Tracker V - 5.6 — Carry recurring subtask progress
 
-**Current release:** [UPGRADE-V5.5.md](UPGRADE-V5.5.md).
+**Current release:** [UPGRADE-V5.6.md](UPGRADE-V5.6.md).
 See [CHANGELOG.md](CHANGELOG.md) or Workspace → Version history.
 
-- **Upcoming:** groups unfinished tasks by the earliest future start or due date, in three separate rolling periods: Next 3 Months, Next 6 Months, Next 1 Year.
-- **Today / Overdue:** completed tasks remain in Completed today until the next local calendar day, then appear in the Completed Tasks view.
+- **Recurring subtasks:** checked items carry forward to new occurrences. Matching checked items also carry to already-generated later unfinished copies when the main task is completed.
+- **Upcoming:** three separate rolling periods, Next 3 Months, Next 6 Months, Next 1 Year.
+- **Today / Overdue:** completed tasks remain in Completed today until the next local day, then appear in the Completed Tasks view.
 - Existing records, settings, data schema, offline support and cloud configuration are retained.
 
 ## Previous release notes (historical labels)
