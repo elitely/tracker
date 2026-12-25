@@ -4,6 +4,20 @@ Each released update has a distinct application version. Releases are listed
 newest first. Application versions do not change the existing cloud/backup
 data schema.
 
+## V - 5.5 — Upcoming planning horizons
+- Restored the Upcoming sidebar label, including migration of the former Next 3 Months default.
+- Upcoming uses three non-overlapping future date groups in Board and List views: up to 3 months, after 3 through 6 months, and after 6 months through 1 year.
+- Each unfinished task appears once, according to its earliest future start or due date; dates and counts update automatically.
+- Today's completed tasks and the Completed archive retain the V5.4 behavior.
+- Updated in-app history and offline service-worker cache to 5.5. No data schema change.
+
+## V - 5.4 — Today’s completions and next 3 months
+- Added Completed today in the Today / Overdue board lane and List view.
+- Today's completed records appear in the sidebar Completed Tasks view on the next local day; existing records without completion dates remain in the archive.
+- Next 3 Months replaces Upcoming, with a rolling three-calendar-month limit on future due or start dates. The saved view order and other custom names are retained.
+- Counts, search and priority filtering are consistent with the new date views.
+- Updated in-app history and service-worker cache to 5.4; no data schema change.
+
 ## V - 5.3 — Draggable task lists
 - Renamed the Lists / Projects sidebar section to Tasks Management.
 - Drag the grip beside a list to move it up or down on desktop or mobile.

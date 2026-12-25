@@ -1,11 +1,11 @@
-# Life Tracker V - 5.3 — Draggable task lists
+# Life Tracker V - 5.5 — Upcoming planning horizons
 
-**Current release:** [UPGRADE-V5.3.md](UPGRADE-V5.3.md).
-See [CHANGELOG.md](CHANGELOG.md) or Workspace → Version history for what changed in every release.
+**Current release:** [UPGRADE-V5.5.md](UPGRADE-V5.5.md).
+See [CHANGELOG.md](CHANGELOG.md) or Workspace → Version history.
 
-V - 5.0: draggable trackers. V - 5.1: whole-word wrapping (retrospective numbering). V - 5.2: compact phone layout and visible version history. V - 5.3: draggable task lists in Tasks Management.
-
-The app version changed, but the existing data schema, cloud configuration and prior data remain unchanged.
+- **Upcoming:** groups unfinished tasks by the earliest future start or due date, in three separate rolling periods: Next 3 Months, Next 6 Months, Next 1 Year.
+- **Today / Overdue:** completed tasks remain in Completed today until the next local calendar day, then appear in the Completed Tasks view.
+- Existing records, settings, data schema, offline support and cloud configuration are retained.
 
 ## Previous release notes (historical labels)
 
