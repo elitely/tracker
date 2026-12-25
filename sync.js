@@ -3,6 +3,8 @@
 const META='lt31-file-sync', DB='lt31-folder-handle', FORMAT='life-tracker-file-revision-1', PREFIX='life-tracker-rev-';
 // BEGIN APP RELEASES: newest first. This is the app release version, not the data schema.
 const APP_RELEASES=[
+ {version:'6.6',title:'Nest outline branches by dragging',changes:['Drag the grip beside a bullet onto another bullet to move the whole branch underneath it.']},
+ {version:'6.5',title:'Upcoming and saved layouts',changes:['Upcoming groups future dates by the rest of this month, the next two calendar months and the remainder of the coming year.','Each task view, project and tag remembers its own layout on this device.']},
  {version:'6.4',title:'Topic colors',changes:['Outliner topics have individual colors and the selected name appears in bold. Edit a topic to choose its color.']},
  {version:'6.3',title:'Subject ordering and Global Settings',changes:['Reorder subjects within each topic by dragging or using the keyboard.','Global Settings can restore the last section and saved views on this device.']},
  {version:'6.2',title:'Search all outlines',changes:['Topics open their first subject. Existing topic notes are preserved under Saved notes.','Search topics, subjects, bullets and notes across the Outliner.']},

@@ -90,3 +90,11 @@
 #outline-nav .ol-topic-row .ol-name span::before{content:"";flex:0 0 9px;height:9px;border-radius:50%;background:var(--topic-color);box-shadow:0 0 0 1px #0002}
 #outline-nav .ol-topic-row.picked{background:color-mix(in srgb,var(--topic-color) 14%,var(--bg));box-shadow:inset 3px 0 var(--topic-color)}
 #outline-nav .ol-topic-row.picked .ol-name span{font-weight:700;color:color-mix(in srgb,var(--topic-color) 55%,#111827)}
+
+.ol-row{grid-template-columns:24px 21px 26px minmax(0,1fr)}
+.ol-row .ol-branch-grip{touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;opacity:.65}
+.ol-branch-grip:active{cursor:grabbing}
+.ol-branch-grip:disabled{opacity:.25;cursor:default}
+.ol-row.ol-moving{opacity:.45}
+.ol-row.ol-drop-parent{background:var(--select);box-shadow:inset 0 0 0 2px var(--blue-dark)}
+@media(max-width:800px){.ol-row{grid-template-columns:30px 22px 24px minmax(0,1fr)}}

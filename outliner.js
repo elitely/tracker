@@ -304,7 +304,78 @@ function paintTopics(){
  const items=topicList(),colors=topicColors();
  nav.innerHTML='<div class="ol-head">Topics'+button('newTopic','＋','Add topic')+'</div><div id="ol-topics-order">'+items.map(x=>item(x,true,items.length<2,colors.get(x.id))).join('')+'</div><div class="tracker-order-announcement" id="ol-topic-order-announcement" role="status"></div>';
 }
+let branchDrag=null;
+function cancelBranch(){
+ const d=branchDrag;if(!d)return;
+ branchDrag=null;
+ if(d.frame)cancelAnimationFrame(d.frame);
+ d.source.classList.remove('ol-moving');
+ d.target?.classList.remove('ol-drop-parent');
+ if(d.grip.hasPointerCapture(d.pointer))d.grip.releasePointerCapture(d.pointer)
+}
+function aimBranch(d){
+ const hit=document.elementFromPoint(d.x,d.y)?.closest('.ol-row');
+ const target=hit&&page.contains(hit)&&!d.blocked.has(hit.dataset.node)?hit:null;
+ if(target===d.target)return;
+ d.target?.classList.remove('ol-drop-parent');
+ d.target=target;target?.classList.add('ol-drop-parent')
+}
+function scrollBranch(){
+ const d=branchDrag;if(!d)return;
+ d.frame=0;
+ const step=d.y<48?-10:d.y>window.innerHeight-48?10:0;
+ if(!step)return;
+ const before=window.scrollY;
+ window.scrollBy(0,step);
+ if(before!==window.scrollY){aimBranch(d);d.frame=requestAnimationFrame(scrollBranch)}
+}
+page.addEventListener('pointerdown',e=>{
+ const grip=e.target.closest('.ol-branch-grip');
+ if(!grip||branchDrag||query.trim()||e.button!==0||e.isPrimary===false)return;
+ const source=grip.closest('.ol-row'),rows=doc().rows;
+ const i=rows.findIndex(r=>r.id===source.dataset.node);
+ if(i<0)return;
+ e.preventDefault();
+ grip.setPointerCapture(e.pointerId);
+ branchDrag={source,grip,rows,pointer:e.pointerId,x:e.clientX,y:e.clientY,
+  blocked:new Set(rows.slice(i,end(rows,i)).map(r=>r.id))}
+});
+document.addEventListener('pointermove',e=>{
+ const d=branchDrag;if(!d||d.pointer!==e.pointerId)return;
+ if(!d.moving&&Math.hypot(e.clientX-d.x,e.clientY-d.y)<5)return;
+ d.moving=true;d.source.classList.add('ol-moving');
+ d.x=e.clientX;d.y=e.clientY;aimBranch(d);
+ if(!d.frame)d.frame=requestAnimationFrame(scrollBranch)
+});
+document.addEventListener('pointerup',e=>{
+ const d=branchDrag;if(!d||d.pointer!==e.pointerId)return;
+ d.x=e.clientX;d.y=e.clientY;aimBranch(d);cancelBranch();
+ const owner=doc(),rows=d.rows;
+ if(!d.moving||!d.target||owner?.rows!==rows||query.trim())return;
+ const id=d.source.dataset.node,parent=d.target.dataset.node;
+ const i=rows.findIndex(r=>r.id===id),k=rows.findIndex(r=>r.id===parent);
+ if(i<0||k<0)return;
+ const j=end(rows,i);
+ if(k>=i&&k<j)return;
+ const delta=rows[k].depth+1-rows[i].depth;
+ const moved=rows.slice(i,j).map(r=>({...r,depth:r.depth+delta}));
+ const rest=rows.slice();rest.splice(i,j-i);
+ const p=rest.findIndex(r=>r.id===parent);
+ rest[p]={...rest[p],fold:false};
+ const pos=end(rest,p);
+ owner.rows=rest.slice(0,pos).concat(moved,rest.slice(pos));
+ if(!store()){owner.rows=rows;return}
+ active=id;draw();
+ page.querySelector('.ol-row.current')?.scrollIntoView({block:'nearest'})
+});
+for(const event of ['pointercancel','lostpointercapture']){
+ document.addEventListener(event,e=>{if(branchDrag?.pointer===e.pointerId)cancelBranch()})
+}
+window.addEventListener('blur',cancelBranch);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelBranch()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')cancelBranch()});
 function paint(){
+ cancelBranch();
  if(!visible)return;
  finishSubjectDrag(false);previous=state;
  if(!topic()){tid=topicList()[0]?.id||'';sid=''}
@@ -327,6 +398,7 @@ function paint(){
  if(sid)draw()
 }
 function draw(){
+ cancelBranch();
  const rows=doc().rows,q=query.trim().toLowerCase(),matches=new Set(),parents=[];
  if(q)rows.forEach((r,i)=>{parents.length=r.depth;if((r.text+' '+r.note).toLowerCase().includes(q)){matches.add(i);parents.forEach(p=>matches.add(p))}parents.push(i)});
  let html='',hide=Infinity,first='',found=false;
@@ -335,6 +407,7 @@ function draw(){
   if(q?!matches.has(i):r.depth>hide)continue;
   hide=r.fold&&branch?r.depth:Infinity;first ||= r.id;if(r.id===active)found=true;
   html+=`<div class="ol-row ${r.done?'checked':''} ${active===r.id?'current':''}" data-node="${r.id}" style="--depth:${r.depth}">
+  <button type="button" class="plain ol-branch-grip" title="${q?'Clear search to move bullets':'Drag onto another bullet to nest this branch'}" aria-label="Drag branch to nest under another bullet" ${q?'disabled':''}>⠿</button>
   ${branch?button('fold',r.fold&&!q?'▸':'▾',r.fold?'Expand':'Collapse',r.id,'ol-fold'):'<span></span>'}
   ${button('done',r.done?'✓':'●',r.done?'Mark unfinished':'Mark complete',r.id,'ol-dot')}
   <div><textarea rows="1" aria-label="Bullet ${i+1}" data-field="text" placeholder="Write an idea…">${esc(r.text)}</textarea>
@@ -494,7 +567,7 @@ window.lifeOutline={
   drawer=!!o.drawer
  },
  show(on){
- if(!on){finishTopicDrag(false);finishSubjectDrag(false)}nav.hidden=page.hidden=!on;$('mode-outline').classList.toggle('selected',on);
+ if(!on){cancelBranch();finishTopicDrag(false);finishSubjectDrag(false)}nav.hidden=page.hidden=!on;$('mode-outline').classList.toggle('selected',on);
  let refresh=!visible||state!==previous;visible=on;
  if(on&&refresh){
   const el=document.activeElement,field=el?.dataset?.field,pos=field?el.selectionStart:0,id=active;
