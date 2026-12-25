@@ -39,7 +39,7 @@ function exportBody(list,format){
   }
   while(depth>0){lines.push('</outline>');depth--}
   if(!xml)lines.push('');
-  if(d.subjects)for(const child of ordered(d.subjects))part(child,2);
+  if(d.subjects)for(const child of subjectList(d))part(child,2);
   if(xml)lines.push('</outline>')
  }
  if(xml)lines.push('<?xml version="1.0" encoding="UTF-8"?>','<opml version="2.0"><head><title>Life Tracker Outliner</title></head><body>');
@@ -164,29 +164,159 @@ document.addEventListener('keydown',e=>{
 window.addEventListener('blur',()=>finishTopicDrag(false));
 document.addEventListener('visibilitychange',()=>{if(document.hidden)finishTopicDrag(false)});
 // END TOPIC REORDER
-function item(d,isTopic,only=false){
+// BEGIN SUBJECT REORDER
+function subjectList(owner=topic()){
+ const map=owner.subjects,ids=normalizeTaskListOrder(owner.subjectOrder,map),seen=new Set(ids);
+ return [...ids.map(id=>map[id]),...ordered(map).filter(t=>!seen.has(t.id))]
+}
+function reorderSubject(id,position){
+ const ids=subjectList().map(l=>l.id),index=ids.indexOf(id);
+ if(index<0||!Number.isInteger(position))return false;
+ const to=Math.max(0,Math.min(ids.length-1,position));
+ if(index===to)return false;
+ const previous=topic().subjectOrder;
+ ids.splice(index,1);ids.splice(to,0,id);
+ topic().subjectOrder=ids;
+ if(!persist()){topic().subjectOrder=previous;return false}
+ const scroll=$('ol-sub-panel')?.closest('.ol-sub'),top=scroll?.scrollTop||0;
+ paintSubjects();
+ if(scroll)scroll.scrollTop=top;
+ const row=[...($('ol-subjects-order')?.children||[])].find(r=>r.dataset.subjectId===id);
+ const handle=row?.querySelector('.ol-subject-grip');
+ handle?.focus({preventScroll:true});
+ handle?.scrollIntoView({block:'nearest',inline:'nearest'});
+ const live=$('ol-subject-order-announcement');
+ if(live)live.textContent='Subject moved to position '+(to+1)+' of '+ids.length+'.';
+ return true;
+}
+let subjectDrag=null;
+function validSubjectDrag(d){
+ return d&&d.list.isConnected&&d.row.parentElement===d.list&&$('ol-subjects-order')===d.list&&
+   subjectList().map(l=>l.id).join('\u0000')===d.order;
+}
+function clearSubjectMarker(d){
+ if(d.marker)d.marker.classList.remove('ol-subject-before','ol-subject-after');
+ d.marker=null;
+}
+function markSubjectDrop(d){
+ if(!validSubjectDrag(d))return;
+ const rows=[...d.list.children],others=rows.filter(r=>r!==d.row);
+ let position=others.findIndex(r=>{const box=r.getBoundingClientRect();return d.y<box.top+box.height/2});
+ if(position<0)position=others.length;
+ if(position===d.position&&d.marker?.isConnected)return;
+ clearSubjectMarker(d);d.position=position;
+ if(position===rows.indexOf(d.row))return;
+ d.marker=others[position]||others.at(-1);
+ if(d.marker)d.marker.classList.add(position<others.length?'ol-subject-before':'ol-subject-after');
+}
+function insideSubjectDrop(d){
+ const box=d.list.getBoundingClientRect(),clip=d.scroll.getBoundingClientRect();
+ return d.x>=box.left&&d.x<=box.right&&d.y>=Math.max(0,box.top-8,clip.top)&&d.y<=Math.min(window.innerHeight,box.bottom+8,clip.bottom);
+}
+function stepSubjectScroll(){
+ const d=subjectDrag;if(!d||!d.active)return;
+ if(!validSubjectDrag(d)){finishSubjectDrag(false);return}
+ const box=d.scroll.getBoundingClientRect(),top=Math.max(0,box.top),bottom=Math.min(window.innerHeight,box.bottom),edge=Math.min(56,(bottom-top)/4);
+ let delta=0;
+ if(d.x>=box.left-12&&d.x<=box.right+12&&d.y>=top-12&&d.y<=bottom+12){
+  if(d.y<top+edge)delta=-Math.min(16,Math.max(0,(top+edge-d.y)/3));
+  else if(d.y>bottom-edge)delta=Math.min(16,Math.max(0,(d.y-bottom+edge)/3));
+ }
+ if(delta){const before=d.scroll.scrollTop;d.scroll.scrollTop+=delta;if(d.scroll.scrollTop!==before)markSubjectDrop(d)}
+ d.frame=requestAnimationFrame(stepSubjectScroll);
+}
+function finishSubjectDrag(commit){
+ const d=subjectDrag;if(!d)return;
+ subjectDrag=null;
+ if(d.frame)cancelAnimationFrame(d.frame);
+ clearSubjectMarker(d);d.row.classList.remove('ol-subject-dragging');
+ try{if(d.handle.hasPointerCapture(d.pointer))d.handle.releasePointerCapture(d.pointer)}catch{}
+ if(commit&&d.active&&validSubjectDrag(d)&&insideSubjectDrop(d))reorderSubject(d.row.dataset.subjectId,d.position);
+}
+document.addEventListener('pointerdown',e=>{
+ const handle=e.target.closest('.ol-subject-grip');
+ if(!handle||handle.disabled||e.button!==0||e.isPrimary===false||subjectDrag)return;
+ const row=handle.closest('.ol-subject-row'),list=$('ol-subjects-order'),scroll=list?.closest('.ol-sub');
+ if(!row||!list||!scroll||row.parentElement!==list||list.children.length<2)return;
+ e.preventDefault();handle.focus({preventScroll:true});
+ const index=[...list.children].indexOf(row);
+ subjectDrag={handle,row,list,scroll,pointer:e.pointerId,startY:e.clientY,x:e.clientX,y:e.clientY,position:index,order:subjectList().map(l=>l.id).join('\u0000'),active:false,frame:0,marker:null};
+ try{handle.setPointerCapture(e.pointerId)}catch{}
+});
+document.addEventListener('pointermove',e=>{
+ const d=subjectDrag;if(!d||e.pointerId!==d.pointer)return;
+ if(!validSubjectDrag(d)){finishSubjectDrag(false);return}
+ d.x=e.clientX;d.y=e.clientY;
+ if(!d.active){
+  if(Math.abs(d.y-d.startY)<5)return;
+  d.active=true;d.row.classList.add('ol-subject-dragging');d.frame=requestAnimationFrame(stepSubjectScroll);
+ }
+ e.preventDefault();markSubjectDrop(d);
+},{passive:false});
+document.addEventListener('pointerup',e=>{
+ const d=subjectDrag;if(!d||e.pointerId!==d.pointer)return;
+ d.x=e.clientX;d.y=e.clientY;
+ if(d.active){e.preventDefault();markSubjectDrop(d)}
+ finishSubjectDrag(true);
+});
+for(const event of ['pointercancel','lostpointercapture']){
+ document.addEventListener(event,e=>{if(subjectDrag&&e.pointerId===subjectDrag.pointer)finishSubjectDrag(false)});
+}
+document.addEventListener('keydown',e=>{
+ if(subjectDrag&&e.key==='Escape'){e.preventDefault();e.stopPropagation();finishSubjectDrag(false);return}
+ const handle=e.target.closest('.ol-subject-grip');
+ if(!handle||handle.disabled||subjectDrag||!['ArrowUp','ArrowDown','Home','End'].includes(e.key))return;
+ const row=handle.closest('.ol-subject-row'),list=$('ol-subjects-order');
+ if(!list||row?.parentElement!==list)return;
+ e.preventDefault();
+ const index=[...list.children].indexOf(row);
+ const position=e.key==='Home'?0:e.key==='End'?list.children.length-1:index+(e.key==='ArrowUp'?-1:1);
+ reorderSubject(row.dataset.subjectId,position);
+});
+window.addEventListener('blur',()=>finishSubjectDrag(false));
+document.addEventListener('visibilitychange',()=>{if(document.hidden)finishSubjectDrag(false)});
+// END SUBJECT REORDER
+function subjectMarkup(t){
+ const items=subjectList(t);
+ return items.map(x=>item(x,false,items.length<2)).join('')
+}
+function paintSubjects(){
+ $('ol-subjects-order').innerHTML=subjectMarkup(topic())
+}
+const palette=['#2563b8','#12816b','#8650b1','#bf5826','#b1396b','#087a97','#687d23','#5659ba','#aa7520','#a83b3b'];
+function topicColors(){
+ const colors=new Map(),used=new Set();
+ for(const t of ordered(topics()))if(validTaskTagColor(t.color)){colors.set(t.id,t.color);used.add(t.color.toLowerCase())}
+ for(const t of ordered(topics()))if(!colors.has(t.id)){
+  const color=palette.find(c=>!used.has(c))||palette[colors.size%palette.length];
+  colors.set(t.id,color);used.add(color)
+ }
+ return colors
+}
+function item(d,isTopic,only=false,color=''){
  const picked=isTopic?tid===d.id:sid===d.id;
- const grip=isTopic?`<button type="button" class="plain ol-topic-grip" title="Drag to reorder or use ↑ / ↓" aria-label="Reorder ${esc(d.name)}" ${only?'disabled':''}>⠿</button>`:'';
- return `<div class="ol-item ${picked?'picked':''} ${isTopic?'ol-topic-row':''}" ${isTopic?'data-topic-id="'+esc(d.id)+'"':''}>${grip}${button(isTopic?'topic':'subject','<span>'+esc(d.name)+'</span>'+(isTopic?'<small>'+Object.keys(d.subjects).length+'</small>':''),d.name,d.id,'ol-name')}${button(isTopic?'editTopic':'editSubject','⋯','Rename or delete '+d.name,d.id)}</div>`
+ const kind=isTopic?'topic':'subject';
+ const grip=`<button type="button" class="plain ol-${kind}-grip" title="Drag to reorder or use ↑ / ↓" aria-label="Reorder ${esc(d.name)}" ${only?'disabled':''}>⠿</button>`;
+ return `<div class="ol-item ${picked?'picked':''} ol-${kind}-row" data-${kind}-id="${esc(d.id)}"${isTopic?' style="--topic-color:'+color+'"':''}>${grip}${button(isTopic?'topic':'subject','<span>'+esc(d.name)+'</span>'+(isTopic?'<small>'+Object.keys(d.subjects).length+'</small>':''),d.name,d.id,'ol-name')}${button(isTopic?'editTopic':'editSubject','⋯','Rename or delete '+d.name,d.id)}</div>`
 }
 function paintTopics(){
  finishTopicDrag(false);
- const items=topicList();
- nav.innerHTML='<div class="ol-head">Topics'+button('newTopic','＋','Add topic')+'</div><div id="ol-topics-order">'+items.map(x=>item(x,true,items.length<2)).join('')+'</div><div class="tracker-order-announcement" id="ol-topic-order-announcement" role="status"></div>';
+ const items=topicList(),colors=topicColors();
+ nav.innerHTML='<div class="ol-head">Topics'+button('newTopic','＋','Add topic')+'</div><div id="ol-topics-order">'+items.map(x=>item(x,true,items.length<2,colors.get(x.id))).join('')+'</div><div class="tracker-order-announcement" id="ol-topic-order-announcement" role="status"></div>';
 }
 function paint(){
  if(!visible)return;
- previous=state;
+ finishSubjectDrag(false);previous=state;
  if(!topic()){tid=topicList()[0]?.id||'';sid=''}
- const t=topic();if(!t?.subjects[sid])sid=t?ordered(t.subjects)[0]?.id||'':'';
+ const t=topic();if(!t?.subjects[sid])sid=t?subjectList(t)[0]?.id||'':'';
  const d=doc();
  paintTopics();
  const menu='<button class="plain mobile-menu" data-act="menu" aria-label="Topics and sections">☰</button><button class="plain desktop-collapse" data-act="collapse-sidebar" aria-label="Toggle sidebar">☰</button>';
  if(!t){page.innerHTML='<div class="ol-top">'+menu+'<h1>Outliner</h1></div><div class="ol-empty"><h2>Start with a topic</h2>'+button('newTopic','＋ New topic','Add topic','','primary')+'</div>';return}
- const subjects=ordered(t.subjects);
+
  page.innerHTML=`<div class="ol-layout ${drawer?'browsing':''}">
- <aside class="ol-sub"><div class="ol-head">Subjects ${button('newSubject','＋','Add subject')}${button('drawer','×','Close subjects','','ol-phone')}</div>
- ${subjects.map(x=>item(x,false)).join('')}</aside>
+ <aside class="ol-sub" id="ol-sub-panel"><div class="ol-head">Subjects ${button('newSubject','＋','Add subject')}${button('drawer','×','Close subjects','','ol-phone')}</div>
+ <div id="ol-subjects-order">${subjectMarkup(t)}</div><div id="ol-subject-order-announcement" class="tracker-order-announcement" role="status"></div></aside>
  <div class="ol-doc"><div class="ol-top">${menu}${button('drawer','Subjects','Show subjects','','ol-phone')}${button('search','Search all','Search all outlines','','ol-global')}<span class="ol-spacer"></span><small id="ol-save">${saved?'Saved locally':'Save failed'}</small>${button('export','Export ↓','Export outlines')}</div>
  <div class="ol-paper"><div class="ol-crumb">${esc(t.name)}</div>
  ${!sid?'<div class="ol-empty">'+button('newSubject','＋ New subject','Add subject','','primary')+'</div></div>':`
@@ -250,15 +380,21 @@ function change(op,id=active,split){
 }
 function manage(op,id){
  const isTopic=op.endsWith('Topic'),kind=isTopic?'topic':'subject',map=isTopic?topics():topic().subjects,old=map[id];
- openDialog(dialog,head((old?'Edit ':'New ')+kind)+`<form class="modalbody" id="ol-form"><label for="ol-name">Name</label><input required maxlength="200" id="ol-name" value="${esc(old?.name||'')}"><div class="footer">${old?'<button type="button" class="danger" id="ol-remove">Delete</button>':''}<button class="primary">Save</button></div></form>`);
+ const colors=isTopic?topicColors():new Map();
+ const color=colors.get(id)||palette.find(c=>![...colors.values()].includes(c))||palette[colors.size%palette.length];
+ openDialog(dialog,head((old?'Edit ':'New ')+kind)+`<form class="modalbody" id="ol-form"><label for="ol-name">Name</label><input required maxlength="200" id="ol-name" value="${esc(old?.name||'')}">${isTopic?`<label for="ol-color" style="margin-top:14px">Topic color</label><input id="ol-color" type="color" style="height:42px;padding:4px" value="${color}">`:''}<div class="footer">${old?'<button type="button" class="danger" id="ol-remove">Delete</button>':''}<button class="primary">Save</button></div></form>`);
  const field=$('ol-name');field.focus();field.select();
  $('ol-form').onsubmit=e=>{e.preventDefault();let name=field.value.trim();if(!name)return;
-  let d=old||makeDoc(name);d.name=name;if(isTopic&&!old)d.subjects=Object.create(null);map[d.id]=d;
-  store();dialog.close();select(isTopic?d.id:tid,isTopic?'':d.id)
+  if(isTopic)for(const [k,c] of colors)map[k].color=c;
+  let d=old||makeDoc(name);d.name=name;
+  if(isTopic)d.color=validTaskTagColor($('ol-color').value)?$('ol-color').value:color;
+  if(isTopic&&!old)d.subjects=Object.create(null);map[d.id]=d;
+  store();dialog.close();select(isTopic?d.id:tid,isTopic?(d.id===tid?sid:''):d.id)
  };
  if(old)$('ol-remove').onclick=()=>{
   if(!confirm('Delete “'+old.name+'” and '+(isTopic?'all its subjects and outlines':'its entire outline')+'? This cannot be undone.'))return;
-  delete map[id];if(isTopic)state.topicOrder=(state.topicOrder||[]).filter(x=>x!==id);store();dialog.close();select(tid===id?'':tid,sid===id?'':sid)
+  if(isTopic)for(const [k,c] of colors)map[k].color=c;
+  delete map[id];if(!isTopic&&topic().subjectOrder)topic().subjectOrder=topic().subjectOrder.filter(k=>k!==id);if(isTopic)state.topicOrder=(state.topicOrder||[]).filter(x=>x!==id);store();dialog.close();select(tid===id?'':tid,sid===id?'':sid)
  }
 }
 function searchDialog(){
@@ -270,7 +406,7 @@ function searchDialog(){
   const has=v=>v.toLowerCase().includes(q);
   if(q)for(const t of topicList()){
    if(has(t.name))hits.push({t,path:'Topic',text:t.name});
-   for(const d of ordered(t.subjects)){
+   for(const d of subjectList(t)){
     if(has(d.name))hits.push({t,d,path:t.name,text:d.name});
     for(const r of d.rows){
      const note=!has(r.text)&&has(r.note);
@@ -345,8 +481,20 @@ if(window.ResizeObserver)new ResizeObserver(entries=>{
  const w=entries[0].contentRect.width;
  if(visible&&lastWidth!==w){lastWidth=w;resize()}
 }).observe(page);
-window.lifeOutline={show(on){
- if(!on)finishTopicDrag(false);nav.hidden=page.hidden=!on;$('mode-outline').classList.toggle('selected',on);
+window.lifeOutline={
+ capture:()=>({tid,sid,active,query,noteId,drawer}),
+ restore(o){
+  if(!o||!Object.hasOwn(topics(),o.tid))return;
+  tid=o.tid;sid=Object.hasOwn(topic().subjects,o.sid)?o.sid:'';
+  if(sid){
+   active=doc().rows.some(r=>r.id===o.active)?o.active:'';
+   query=typeof o.query==='string'?o.query:'';
+   noteId=doc().rows.some(r=>r.id===o.noteId)?o.noteId:''
+  }
+  drawer=!!o.drawer
+ },
+ show(on){
+ if(!on){finishTopicDrag(false);finishSubjectDrag(false)}nav.hidden=page.hidden=!on;$('mode-outline').classList.toggle('selected',on);
  let refresh=!visible||state!==previous;visible=on;
  if(on&&refresh){
   const el=document.activeElement,field=el?.dataset?.field,pos=field?el.selectionStart:0,id=active;

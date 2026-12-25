@@ -1,4 +1,4 @@
-const CACHE='life-tracker-cloud-v6.2';
+const CACHE='life-tracker-cloud-v6.4';
 const ASSETS=['./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png','./sync.js','./tasks.js','./outliner.js','./outliner.css','./settings.js','./notes-export.js','./cloud-sync.js'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS.map(a=>new Request(new URL(a,self.registration.scope),{cache:"reload"})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('life-tracker-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));

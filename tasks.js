@@ -476,5 +476,20 @@ function refreshTaskDay(){let changed=processRecurring();if(changed)persist();if
 window.addEventListener('focus',refreshTaskDay);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshTaskDay()});
 setInterval(()=>{if(!document.hidden)refreshTaskDay()},30000);
+window.lifeTaskView={
+ capture:()=>({mode,filter,layout,query,sort,priority,viewsOpen,projectsOpen,tagsOpen}),
+ restore(x={}){
+  if(['tasks','track','outline'].includes(x.mode))mode=x.mode;
+  if(typeof x.filter==='string'&&(Object.hasOwn(taskViewDefaults,x.filter)||Object.hasOwn(state.taskLists,x.filter)||Object.hasOwn(state.taskTags,x.filter))){
+   filter=x.filter;query=typeof x.query==='string'?x.query:''
+  }
+  if(['list','board'].includes(x.layout))layout=x.layout;
+  if(['due','priority','created','title'].includes(x.sort))sort=x.sort;
+  if(['all',...priorities].includes(x.priority))priority=x.priority;
+  if(typeof x.viewsOpen==='boolean')viewsOpen=x.viewsOpen;
+  if(typeof x.projectsOpen==='boolean')projectsOpen=x.projectsOpen;
+  if(typeof x.tagsOpen==='boolean')tagsOpen=x.tagsOpen
+ }
+};
 const originalRender=render;render=function(){originalRender();renderTasks()};renderTasks();
 })();

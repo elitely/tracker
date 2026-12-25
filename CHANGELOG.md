@@ -4,6 +4,12 @@ Each released update has a distinct application version. Releases are listed
 newest first. Application versions do not change the existing cloud/backup
 data schema.
 
+## V - 6.4 — Topic colors and bold selected topic
+- Choose a color from the topic edit menu.
+
+## V - 6.3 — Subject ordering and Global Settings
+- Reorder subjects within a topic and restore the last section and view preferences on startup.
+
 ## V - 6.2 — Outliner search
 - Removed the automatic Topic outline entry. Existing content becomes Saved notes. Search all finds topic names, subjects, bullets and notes.
 
