@@ -4,6 +4,12 @@ Each released update has a distinct application version. Releases are listed
 newest first. Application versions do not change the existing cloud/backup
 data schema.
 
+## V - 6.2 — Outliner search
+- Removed the automatic Topic outline entry. Existing content becomes Saved notes. Search all finds topic names, subjects, bullets and notes.
+
+## V - 6.1 — Draggable Outliner topics
+- Drag topic handles on desktop or mobile. Arrow keys, Home and End also move topics. The order is saved for sync, backups and exports.
+
 ## V - 6.0 — Outliner
 - Added topic and subject outlines, nested branches, completion, notes and search.
 - Added a mobile editor with a separate subject picker and touch controls.

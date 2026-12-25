@@ -3,6 +3,8 @@
 const META='lt31-file-sync', DB='lt31-folder-handle', FORMAT='life-tracker-file-revision-1', PREFIX='life-tracker-rev-';
 // BEGIN APP RELEASES: newest first. This is the app release version, not the data schema.
 const APP_RELEASES=[
+ {version:'6.2',title:'Search all outlines',changes:['Topics open their first subject. Existing topic notes are preserved under Saved notes.','Search topics, subjects, bullets and notes across the Outliner.']},
+ {version:'6.1',title:'Draggable Outliner topics',changes:['Drag the grip beside a topic or use the arrow keys to reorder it. The saved order also applies to all-topic exports.']},
  {version:'6.0',title:'Outliner',changes:['Organize topic outlines and subjects with nested bullets, notes and completion marks.','Export a subject, a topic or all outlines in Markdown, plain text or OPML.','Full backups and synchronized records include outlines. Update every device before editing.']},
  {version:'5.6',title:'Carry recurring subtask progress',changes:['Checked subtasks remain checked in the next occurrence of recurring tasks.','Standard repeats and custom schedules preserve checklist progress, including matching subtasks in already-created later open copies.','Independent task completion, checklist order, and completed history remain unchanged.']},
  {version:'5.5',title:'Upcoming planning horizons',changes:['Restored the Upcoming sidebar view.','Upcoming uses three non-overlapping date groups: Next 3 Months, Next 6 Months, and Next 1 Year. The earliest future start or due date selects a group.','Both Board and List views show the rolling date ranges and counts. Today’s completion and archive behavior is unchanged.']},

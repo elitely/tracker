@@ -55,3 +55,22 @@
  #outline-page .ol-row textarea,.ol-tools input{font-size:max(16px,1em)}
  .ol-tools button{padding:5px}
 }
+#outline-nav .ol-topic-row{position:relative}
+#outline-nav .ol-topic-grip{flex:0 0 20px;width:20px;min-width:0;min-height:38px;padding:0;color:var(--muted);font-size:18px;line-height:1;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#outline-nav .ol-topic-grip:active{cursor:grabbing}
+#outline-nav .ol-topic-grip:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+#outline-nav .ol-topic-grip:disabled{opacity:.45;cursor:default}
+#outline-nav .ol-topic-dragging{opacity:.45}
+#outline-nav .ol-topic-before:before,#outline-nav .ol-topic-after:after{content:"";position:absolute;left:0;right:0;height:3px;background:var(--blue);border-radius:3px;z-index:2;pointer-events:none}
+#outline-nav .ol-topic-before:before{top:0}
+#outline-nav .ol-topic-after:after{bottom:0}
+#outline-nav .ol-name{padding-left:4px}
+@media(max-width:800px){#outline-nav .ol-topic-grip{width:28px;flex-basis:28px;min-height:44px}}
+.ol-crumb{overflow-wrap:anywhere}
+#outline-page .ol-global{color:var(--blue-dark);background:var(--select);font-weight:600}
+#ol-count{margin:10px 0}
+#ol-hits{max-height:52dvh;overflow:auto}
+#ol-hits .ol-hit{width:100%;padding:12px;text-align:left;white-space:normal;overflow-wrap:anywhere;border-bottom:1px solid var(--line)}
+.ol-hit small{display:block;color:var(--muted);margin-bottom:4px}
+.ol-hit mark{background:#ffe391;color:#233040;border-radius:2px}
+@media(max-width:800px){#ol-save{display:none}.ol-top{flex-wrap:wrap}#ol-search{font-size:16px}}

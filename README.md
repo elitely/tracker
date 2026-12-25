@@ -1,6 +1,6 @@
-# Life Tracker V - 6.0 — Outliner
+# Life Tracker V - 6.2 — Outliner search
 
-**Current release:** [UPGRADE-V6.0.md](UPGRADE-V6.0.md).
+**Current release:** [UPGRADE-V6.2.md](UPGRADE-V6.2.md).
 See [CHANGELOG.md](CHANGELOG.md) or Workspace → Version history.
 
 - **Outliner** organizes topics, subjects and nested notes. See the current upgrade guide for mobile controls and exports.
