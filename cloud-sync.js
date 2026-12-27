@@ -6,6 +6,7 @@ const CONFIG='lt-cloud-config-v1', SESSION='lt-cloud-session-v1';
 const file=window.lifeFileSync, snapshot=file.snapshot, equal=file.equal;
 const clone=x=>JSON.parse(JSON.stringify(x));
 const read=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch{return null}};
+let lastVerified=0, connectionProblem=false;
 let status='Cloud sync not configured', kind='', busy=false, suppress=false, timer, review=null, lastHistory=[], staleTab=false, failures=0, retryAt=0, headCache=null, baselineCache=null;
 const cfg=()=>read(CONFIG)||{};
 const enabled=()=>cfg().enabled===true;
@@ -25,13 +26,29 @@ const editing=()=>$('detail').open||($('editor').open&&!$('workspace-options')&&
 function saveConfig(c){save(CONFIG,c);file.refresh()}
 function activeAccount(){let c=cfg();if(!c.enabled||!c.url||!c.user||!c.pub)throw Error('Connect your cloud account first.');return c}
 function current(c){return enabled()&&sameAccount(cfg(),c)&&cfg().pub===c.pub}
-function setStatus(s,k=''){status=s;kind=k;for(let id of ['cloud-workspace-status','cloud-status']){let el=$(id);if(el){el.textContent=s;el.dataset.state=k}}let el=$('cloud-last');if(el)el.textContent=cfg().last?new Date(cfg().last).toLocaleString():'Never';file.refresh();renderReview()}
-window.lifeCloudWorkspace=()=>({status,kind,attention:!enabled()?'':review?'Review':kind==='error'?'Cloud issue':!sessionFor(cfg())?'Sign in':staleTab?'Reload':''});
+function indicator(){
+ const c=cfg();
+ if(!navigator.onLine)return {state:'error',label:'Offline · Changes saved on this device'};
+ if(!c.enabled)return {state:'error',label:c.url?'Supabase sync paused':'Not connected to Supabase · Set up cloud sync'};
+ if(!sessionFor(c))return {state:'error',label:'Not connected to Supabase · Sign in to reconnect'};
+ if(connectionProblem||kind==='error')return {state:'error',label:'Supabase sync issue · '+(connectionProblem||status)};
+ if(staleTab)return {state:'error',label:status};
+ if(kind==='good'&&lastVerified&&Date.now()-lastVerified<45000)return {state:'good',label:'Supabase · Cloud up to date'};
+ return {state:'warn',label:kind==='good'?'Supabase connection not recently verified · Waiting for a check':status};
+}
+function renderIndicator(){
+ const b=indicator();
+ for(const el of document.querySelectorAll?.('[data-cloud-indicator]')||[]){
+  el.dataset.state=b.state;el.title=b.label;el.setAttribute('aria-label',b.label);
+ }
+}
+function setStatus(s,k=''){status=s;kind=k;renderIndicator();for(let id of ['cloud-workspace-status','cloud-status']){let el=$(id);if(el){el.textContent=s;el.dataset.state=k}}let el=$('cloud-last');if(el)el.textContent=cfg().last?new Date(cfg().last).toLocaleString():'Never';file.refresh();renderReview()}
+window.lifeCloudWorkspace=()=>({status,kind,indicator:indicator(),attention:!enabled()?'':review?'Review':kind==='error'?'Cloud issue':!sessionFor(cfg())?'Sign in':staleTab?'Reload':''});
 function syncState(){
  const c=cfg();if(!c.enabled)setStatus(c.url?'Cloud sync paused · Local data retained':'Cloud sync not configured');
  else if(!sessionFor(c))setStatus('Cloud paused · Sign in to reconnect','warn');
  else if(!navigator.onLine)setStatus('Offline · Changes saved on this device','warn');
- else setStatus('Cloud connected · Checking…','warn');
+ else setStatus('Supabase · Waiting for connection check','warn');
 }
 function count(s){return (Object.keys(s.tasks||{}).length)+' tasks · '+s.metrics.length+' trackers · '+Object.keys(s.entries||{}).length+' dated entries'}
 function renderReview(){
@@ -148,7 +165,7 @@ function finish(c,r,data,local){
  if(!equal(local,data))apply(data);
  try{saveConfig({...cfg(),base:r.revision,last:new Date().toISOString()})}
  catch{throw Error('Cloud checked, but local sync metadata could not be saved. Keep a backup and review on next sync.')}
- baselineCache={url:c.url,user:c.user,row:r};rememberHead(c,r);review=null;failures=0;retryAt=0;setStatus('Cloud up to date','good');
+ baselineCache={url:c.url,user:c.user,row:r};rememberHead(c,r);review=null;failures=0;retryAt=0;connectionProblem=false;lastVerified=navigator.onLine?Date.now():0;setStatus('Cloud up to date','good');
  if(!equal(local,data))render();return true;
 }
 async function check(){
@@ -157,7 +174,7 @@ async function check(){
  if(!navigator.onLine){setStatus('Offline · Changes saved on this device','warn');return}
  if(editing())return;
  let local=snapshot();setStatus('Checking cloud…','warn');
- let remote=await latestHead(c);if(!unchanged(c,local))return;
+ let remote=await latestHead(c);connectionProblem=false;renderIndicator();if(!unchanged(c,local))return;
  if(!remote){showReview(c.base?'Cloud copy missing':'Create your first cloud copy',c.base?'The previous cloud copy is missing. Review local data before rebuilding it.':'Confirm this device has the records you want to upload. No records have been transferred yet.',null);return}
  if(loadError){showReview('Local storage needs recovery','The previous local data could not be read. Download the cloud copy or import your backup before uploading anything.',remote);return}
  if(equal(local,remote.state)){finish(c,remote,local,local);return}
@@ -181,7 +198,7 @@ async function check(){
  }
 }
 function fail(e){
- failures++;retryAt=Date.now()+Math.min(120000,5000*2**Math.min(5,failures-1));
+ connectionProblem=e.message||'Connection failed';lastVerified=0;failures++;retryAt=Date.now()+Math.min(120000,5000*2**Math.min(5,failures-1));
  if(e.code===401&&!sessionFor(cfg())){setStatus('Cloud paused · Sign in again','warn');if(panel())dialog()}
  else setStatus(e.message||'Cloud sync failed. Local records retained.','error');
 }
@@ -226,7 +243,7 @@ async function signIn(){
  let before=cfg(),next={...c,user:s.user,email:s.email||email,enabled:true};
  if(sameAccount(before,next)){next.base=before.base||null;next.last=before.last||null}
  // Save configuration before session. If session storage fails, cloud remains paused, not destructive.
- saveConfig(next);save(SESSION,s);review=null;lastHistory=[];headCache=null;baselineCache=null;failures=0;retryAt=0;
+ saveConfig(next);save(SESSION,s);review=null;lastHistory=[];headCache=null;baselineCache=null;failures=0;retryAt=0;connectionProblem=false;lastVerified=0;
  if(panel())dialog();await check();
 }
 async function signOut(){
@@ -257,7 +274,7 @@ document.addEventListener('click',e=>{
  if(tasks[a])locked(tasks[a],{manual:true});
 });
 $('editor').addEventListener('close',()=>queue(250));$('detail').addEventListener('close',()=>queue(250));
-window.addEventListener('focus',()=>sync());window.addEventListener('online',()=>{retryAt=0;sync()});window.addEventListener('offline',()=>{if(enabled())setStatus('Offline · Changes saved on this device','warn')});
+window.addEventListener('focus',()=>sync());window.addEventListener('online',()=>{lastVerified=0;retryAt=0;syncState();sync()});window.addEventListener('offline',()=>{lastVerified=0;if(enabled())setStatus('Offline · Changes saved on this device','warn');else renderIndicator()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
 window.addEventListener('storage',e=>{
  if(e.key===key&&enabled()){
@@ -265,8 +282,8 @@ window.addEventListener('storage',e=>{
   // tab after another tab saves. Reopen the app instead of replacing drafts.
   try{let n=normalized(JSON.parse(e.newValue));if(!equal(n,snapshot())){staleTab=true;setStatus('Another tab changed local data · Reload this tab','warn')}}catch{staleTab=true;setStatus('Local storage changed · Reload this tab','warn')}
  }
- if(e.key===CONFIG||e.key===SESSION){review=null;syncState();if(panel())dialog();queue(500)}
+ if(e.key===CONFIG||e.key===SESSION){review=null;lastVerified=0;connectionProblem=false;syncState();if(panel())dialog();queue(500)}
 });
-setInterval(()=>{if(!document.hidden)sync()},15000);
+setInterval(()=>{renderIndicator();if(!document.hidden)sync()},15000);
 syncState();queue(500);
 })();

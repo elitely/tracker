@@ -297,7 +297,7 @@ function item(d,isTopic,only=false,color=''){
  const picked=isTopic?tid===d.id:sid===d.id;
  const kind=isTopic?'topic':'subject';
  const grip=`<button type="button" class="plain ol-${kind}-grip" title="Drag to reorder or use ↑ / ↓" aria-label="Reorder ${esc(d.name)}" ${only?'disabled':''}>⠿</button>`;
- return `<div class="ol-item ${picked?'picked':''} ol-${kind}-row" data-${kind}-id="${esc(d.id)}"${isTopic?' style="--topic-color:'+color+'"':''}>${grip}${button(isTopic?'topic':'subject','<span>'+esc(d.name)+'</span>'+(isTopic?'<small>'+Object.keys(d.subjects).length+'</small>':''),d.name,d.id,'ol-name')}${button(isTopic?'editTopic':'editSubject','⋯','Rename or delete '+d.name,d.id)}</div>`
+ return `<div class="ol-item ${picked?'picked':''} ol-${kind}-row" data-${kind}-id="${esc(d.id)}"${isTopic?' style="--topic-color:'+color+'"':''}>${grip}${button(isTopic?'topic':'subject','<span>'+esc(d.name)+'</span>'+(isTopic?'<small>'+Object.keys(d.subjects).length+'</small>':''),d.name,d.id,'ol-name')}${button(isTopic?'editTopic':'editSubject','⋯','Edit '+d.name,d.id)}</div>`
 }
 function paintTopics(){
  finishTopicDrag(false);
@@ -382,7 +382,7 @@ function paint(){
  const t=topic();if(!t?.subjects[sid])sid=t?subjectList(t)[0]?.id||'':'';
  const d=doc();
  paintTopics();
- const menu='<button class="plain mobile-menu" data-act="menu" aria-label="Topics and sections">☰</button><button class="plain desktop-collapse" data-act="collapse-sidebar" aria-label="Toggle sidebar">☰</button>';
+ const menu='<button class="plain mobile-menu" data-act="menu" aria-label="Topics and sections">☰</button><button class="plain desktop-collapse" data-act="collapse-sidebar" aria-label="Toggle sidebar">☰</button>'+cloudBadgeMarkup();
  if(!t){page.innerHTML='<div class="ol-top">'+menu+'<h1>Outliner</h1></div><div class="ol-empty"><h2>Start with a topic</h2>'+button('newTopic','＋ New topic','Add topic','','primary')+'</div>';return}
 
  page.innerHTML=`<div class="ol-layout ${drawer?'browsing':''}">
@@ -391,7 +391,7 @@ function paint(){
  <div class="ol-doc"><div class="ol-top">${menu}${button('drawer','Subjects','Show subjects','','ol-phone')}${button('search','Search all','Search all outlines','','ol-global')}<span class="ol-spacer"></span><small id="ol-save">${saved?'Saved locally':'Save failed'}</small>${button('export','Export ↓','Export outlines')}</div>
  <div class="ol-paper"><div class="ol-crumb">${esc(t.name)}</div>
  ${!sid?'<div class="ol-empty">'+button('newSubject','＋ New subject','Add subject','','primary')+'</div></div>':`
- <div class="ol-title"><h1>${esc(d.name)}</h1>${button(sid?'editSubject':'editTopic','⋯','Rename or delete',d.id)}</div>
+ <div class="ol-title"><h1>${esc(d.name)}</h1>${button(sid?'editSubject':'editTopic','⋯','Edit subject',d.id)}</div>
  <div class="ol-tools"><input type="search" id="ol-find" aria-label="Search this outline" placeholder="Find in outline" value="${esc(query)}">${button('expand','Expand all','Expand all branches')}${button('collapse','Fold all','Fold all branches')}</div>
  <div id="ol-rows"></div>${button('add','＋ Add bullet','Add a top-level bullet','','ol-add')}
  </div><div class="ol-bar" role="toolbar" aria-label="Bullet actions">${[['insert','＋','New bullet'],['outdent','⇤','Outdent'],['indent','⇥','Indent'],['up','↑','Move up'],['down','↓','Move down'],['done','✓','Toggle complete'],['note','✎','Edit note'],['delete','×','Delete branch']].map(a=>button(...a)).join('')}</div>`}</div></div>`;
@@ -451,12 +451,39 @@ function change(op,id=active,split){
  }
  store();draw();if(op!=='fold'&&op!=='done')focus(active,'text',split?0:undefined)
 }
+function moveSubjectDialog(sourceId,id){
+ const source=topics()[sourceId],subject=source?.subjects[id];
+ const destinations=topicList().filter(t=>t.id!==sourceId);
+ if(!subject||!destinations.length)return;
+ openDialog(dialog,head('Move to Topic')+`<form class="modalbody" id="ol-move-form"><p class="fieldhelp" style="margin:0 0 14px">Move <b>${esc(subject.name)}</b> from ${esc(source.name)}. All bullets, nested items, notes and completion marks will move with it.</p><label for="ol-move-destination">Destination topic</label><select id="ol-move-destination" required><option value="">Choose a topic…</option>${destinations.map(t=>`<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('')}</select><div class="footer"><button type="button" id="ol-move-back">Back</button><button type="submit" class="primary">Move subject</button></div></form>`);
+ $('ol-move-destination').focus();
+ $('ol-move-back').onclick=()=>manage('editSubject',id);
+ $('ol-move-form').onsubmit=e=>{
+  e.preventDefault();
+  const destinationId=$('ol-move-destination').value,destination=topics()[destinationId];
+  if(!destination||destination===source||topics()[sourceId]!==source||source.subjects[id]!==subject)return;
+  if(Object.hasOwn(destination.subjects,id)){notify('This topic already contains a subject with the same ID. Nothing moved.',true);return}
+  const sourceOrder=source.subjectOrder,destinationOrder=destination.subjectOrder;
+  const nextSource=subjectList(source).map(x=>x.id).filter(x=>x!==id);
+  const nextDestination=subjectList(destination).map(x=>x.id).concat(id);
+  delete source.subjects[id];destination.subjects[id]=subject;
+  source.subjectOrder=nextSource;destination.subjectOrder=nextDestination;
+  if(!store()){
+   delete destination.subjects[id];source.subjects[id]=subject;
+   if(sourceOrder===undefined)delete source.subjectOrder;else source.subjectOrder=sourceOrder;
+   if(destinationOrder===undefined)delete destination.subjectOrder;else destination.subjectOrder=destinationOrder;
+   return;
+  }
+  dialog.close();select(destinationId,id);notify('Subject moved to '+destination.name+'.');
+ };
+}
 function manage(op,id){
  const isTopic=op.endsWith('Topic'),kind=isTopic?'topic':'subject',map=isTopic?topics():topic().subjects,old=map[id];
  const colors=isTopic?topicColors():new Map();
  const color=colors.get(id)||palette.find(c=>![...colors.values()].includes(c))||palette[colors.size%palette.length];
- openDialog(dialog,head((old?'Edit ':'New ')+kind)+`<form class="modalbody" id="ol-form"><label for="ol-name">Name</label><input required maxlength="200" id="ol-name" value="${esc(old?.name||'')}">${isTopic?`<label for="ol-color" style="margin-top:14px">Topic color</label><input id="ol-color" type="color" style="height:42px;padding:4px" value="${color}">`:''}<div class="footer">${old?'<button type="button" class="danger" id="ol-remove">Delete</button>':''}<button class="primary">Save</button></div></form>`);
+ openDialog(dialog,head((old?'Edit ':'New ')+kind)+`<form class="modalbody" id="ol-form"><label for="ol-name">Name</label><input required maxlength="200" id="ol-name" value="${esc(old?.name||'')}">${isTopic?`<label for="ol-color" style="margin-top:14px">Topic color</label><input id="ol-color" type="color" style="height:42px;padding:4px" value="${color}">`:''}<div class="footer">${old&&!isTopic&&topicList().length>1?'<button type="button" id="ol-move">Move to Topic…</button>':''}${old?'<button type="button" class="danger" id="ol-remove">Delete</button>':''}<button class="primary">Save</button></div></form>`);
  const field=$('ol-name');field.focus();field.select();
+ if(old&&!isTopic&&topicList().length>1)$('ol-move').onclick=()=>moveSubjectDialog(tid,id);
  $('ol-form').onsubmit=e=>{e.preventDefault();let name=field.value.trim();if(!name)return;
   if(isTopic)for(const [k,c] of colors)map[k].color=c;
   let d=old||makeDoc(name);d.name=name;

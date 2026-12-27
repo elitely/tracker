@@ -3,6 +3,7 @@
 const META='lt31-file-sync', DB='lt31-folder-handle', FORMAT='life-tracker-file-revision-1', PREFIX='life-tracker-rev-';
 // BEGIN APP RELEASES: newest first. This is the app release version, not the data schema.
 const APP_RELEASES=[
+ {version:'6.7',title:'Supabase status and subject transfers',changes:['A status icon shows offline, cloud issues, pending checks and confirmed synchronization.','Move a subject to another topic without losing its nested outline, notes or completion marks.']},
  {version:'6.6',title:'Nest outline branches by dragging',changes:['Drag the grip beside a bullet onto another bullet to move the whole branch underneath it.']},
  {version:'6.5',title:'Upcoming and saved layouts',changes:['Upcoming groups future dates by the rest of this month, the next two calendar months and the remainder of the coming year.','Each task view, project and tag remembers its own layout on this device.']},
  {version:'6.4',title:'Topic colors',changes:['Outliner topics have individual colors and the selected name appears in bold. Edit a topic to choose its color.']},
@@ -78,7 +79,13 @@ function mergeThree(base,left,right){let clashes=[];
   if((obj(b)||b===MISSING)&&obj(l)&&obj(r)){let out=Object.create(null);for(let k of new Set([...Object.keys(b===MISSING?{}:b),...Object.keys(l),...Object.keys(r)])){let get=o=>o!==MISSING&&own(o,k)?o[k]:MISSING;let v=merge(get(b),get(l),get(r),path?path+'/'+k:k);if(v!==MISSING)out[k]=v}return out}
   clashes.push(path||'records');return l;
  }
- let data=merge(base,left,right,'');if(clashes.length)return {clashes};try{return {data:normalized(data),clashes:[]}}catch(e){return {clashes:['Combined records need review: '+e.message]}}
+ let data=merge(base,left,right,'');
+ // Subjects retain their IDs when transferred. Concurrent moves to different
+ // topics must be reviewed instead of silently creating two copies.
+ const locations=x=>{const m=new Map();for(const [tid,t] of Object.entries(x.outlines||{}))for(const id of Object.keys(t.subjects||{})){if(!m.has(id))m.set(id,[]);m.get(id).push(tid)}return m};
+ const bl=locations(base),ll=locations(left),rl=locations(right);
+ for(const [id,ts] of locations(data))if(ts.length>1&&Math.max(bl.get(id)?.length||0,ll.get(id)?.length||0,rl.get(id)?.length||0)<ts.length)clashes.push('Subject moved to different topics: '+id);
+ if(clashes.length)return {clashes};try{return {data:normalized(data),clashes:[]}}catch(e){return {clashes:['Combined records need review: '+e.message]}}
 }
 function ancestorsOf(r,all){let seen=new Set(),stack=[...r.parents,...(r.ancestors||[])];while(stack.length){let id=stack.pop();if(seen.has(id))continue;seen.add(id);let p=all.get(id);if(p)stack.push(...p.parents,...(p.ancestors||[]))}return seen}
 function descends(r,id,all){return r.rev===id||ancestorsOf(r,all).has(id)}
