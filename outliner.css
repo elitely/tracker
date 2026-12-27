@@ -98,3 +98,40 @@
 .ol-row.ol-moving{opacity:.45}
 .ol-row.ol-drop-parent{background:var(--select);box-shadow:inset 0 0 0 2px var(--blue-dark)}
 @media(max-width:800px){.ol-row{grid-template-columns:30px 22px 24px minmax(0,1fr)}}
+
+/* Mind map: native flex layout, connected branches, no canvas dependencies. */
+.ol-view-switch{display:inline-flex;align-items:center;gap:0;border:1px solid var(--line);border-radius:8px;overflow:hidden;flex:none}
+.ol-view-switch button{border:0;border-radius:0;background:transparent;padding:7px 10px;min-height:32px;color:var(--muted);font-weight:600}
+.ol-view-switch button[aria-pressed="true"]{background:var(--select);color:var(--active-ink,var(--blue-dark))}
+.ol-map-paper{width:100%;max-width:none}
+.ol-map-paper .ol-tools{margin-bottom:10px}
+.mm-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.mm-zoom-group{display:flex;align-items:center;gap:3px}
+.mm-toolbar button{border:1px solid var(--line);background:var(--white);padding:6px 10px;font-size:.84em;min-height:32px}
+.mm-toolbar button:disabled,.mm-fold:disabled{opacity:.45;cursor:default}
+.mm-toolbar .mm-add{color:var(--blue-dark);background:var(--select);font-weight:600}
+#mm-viewport{height:clamp(300px,65dvh,760px);overflow:auto;overscroll-behavior:contain;touch-action:pan-x pan-y;border:1px solid var(--line);border-radius:9px;background:radial-gradient(circle,color-mix(in srgb,var(--line) 80%,transparent) .65px,transparent 1px) 0 0/18px 18px,var(--bg);scrollbar-width:thin}
+#mm-viewport:focus-visible{outline:2px solid var(--blue)}
+#mm-canvas{width:max-content;min-width:0;padding:30px 32px;zoom:1}
+.mm-tree,.mm-branch{display:flex;align-items:center;gap:0;position:relative}
+.mm-root,.mm-node,.mm-empty{position:relative;flex:none;border-radius:10px;overflow-wrap:anywhere;max-width:245px}
+.mm-root{width:215px;padding:18px 17px;background:var(--select);color:var(--active-ink,var(--blue-dark));border:2px solid var(--blue);font-weight:700;text-align:center;line-height:1.4;white-space:pre-wrap}
+.mm-children{list-style:none;margin:0;padding:0 0 0 32px;display:flex;flex-direction:column;position:relative;flex:none}
+.mm-branch{padding:7px 0;min-width:max-content;--connector:color-mix(in srgb,var(--branch-color,var(--blue)) 82%,var(--line))}
+.mm-branch:before{content:"";position:absolute;left:-16px;top:0;bottom:0;border-left:2px solid var(--connector)}
+.mm-branch:first-child:before{top:50%}
+.mm-branch:last-child:before{bottom:50%}
+.mm-branch:only-child:before{display:none}
+.mm-branch:after{content:"";position:absolute;left:-16px;top:50%;width:16px;border-top:2px solid var(--connector)}
+.mm-children:before{content:"";position:absolute;left:0;width:16px;top:50%;border-top:2px solid var(--branch-color,var(--blue))}
+.mm-node{width:224px;display:flex;align-items:flex-start;gap:2px;padding:8px 6px;background:var(--white);border:1px solid color-mix(in srgb,var(--branch-color,var(--blue)) 45%,var(--line));border-left:4px solid var(--branch-color,var(--blue));box-shadow:0 2px 5px #0000000a}
+.mm-node.mm-active{box-shadow:0 0 0 2px var(--blue)}
+.mm-node.mm-hit{background:#fff1c6;color:#25313a;box-shadow:0 0 0 2px #d2a424}
+.mm-node button.mm-label{flex:1;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere;text-align:left;line-height:1.45;padding:2px 3px;font-size:.9em;color:inherit;border-radius:5px}
+.mm-label span{display:block}
+.mm-note{display:block;margin-top:4px;font-size:.78em;color:var(--muted);font-weight:500;text-decoration:none}
+.mm-node .mm-check,.mm-node .mm-fold{flex:0 0 26px;width:26px;height:28px;padding:0;font-size:16px;font-weight:650;color:var(--branch-color,var(--blue-dark));border-radius:6px}
+.mm-node .mm-fold{border:1px solid var(--line);background:var(--bg);margin-left:2px}
+.mm-checked .mm-label span{text-decoration:line-through;color:var(--muted)}
+.mm-empty{margin-left:24px;padding:12px 14px;border:1px dashed var(--line);color:var(--muted);background:var(--bg);font-size:.86em}
+@media(max-width:800px){.ol-view-switch button,.mm-toolbar button{min-height:36px}.mm-node .mm-check,.mm-node .mm-fold{width:32px;height:32px;flex-basis:32px}#mm-viewport{height:clamp(300px,59dvh,680px)}#mm-canvas{padding:22px}}

@@ -1,7 +1,7 @@
 'use strict';
 (()=>{
 const nav=$('outline-nav'),page=$('outline-page'),dialog=$('editor');
-let tid='',sid='',active='',drawer=false,visible=false,previous=null,query='',noteId='',saved=true;
+let tid='',sid='',active='',drawer=false,visible=false,previous=null,query='',noteId='',saved=true,subjectView='outline',mapZoom=100;
 const topics=()=>state.outlines,topic=()=>topics()[tid],doc=()=>topic()?.subjects[sid]||topic();
 const ordered=m=>Object.values(m).sort((a,b)=>a.created.localeCompare(b.created)||a.id.localeCompare(b.id));
 const row=(depth=0,text='')=>({id:uid(),depth,text,note:'',done:false,fold:false});
@@ -389,16 +389,113 @@ function paint(){
  <aside class="ol-sub" id="ol-sub-panel"><div class="ol-head">Subjects ${button('newSubject','＋','Add subject')}${button('drawer','×','Close subjects','','ol-phone')}</div>
  <div id="ol-subjects-order">${subjectMarkup(t)}</div><div id="ol-subject-order-announcement" class="tracker-order-announcement" role="status"></div></aside>
  <div class="ol-doc"><div class="ol-top">${menu}${button('drawer','Subjects','Show subjects','','ol-phone')}${button('search','Search all','Search all outlines','','ol-global')}<span class="ol-spacer"></span><small id="ol-save">${saved?'Saved locally':'Save failed'}</small>${button('export','Export ↓','Export outlines')}</div>
- <div class="ol-paper"><div class="ol-crumb">${esc(t.name)}</div>
+ <div class="ol-paper ${subjectView==='map'&&sid?'ol-map-paper':''}"><div class="ol-crumb">${esc(t.name)}</div>
  ${!sid?'<div class="ol-empty">'+button('newSubject','＋ New subject','Add subject','','primary')+'</div></div>':`
  <div class="ol-title"><h1>${esc(d.name)}</h1>${button(sid?'editSubject':'editTopic','⋯','Edit subject',d.id)}</div>
- <div class="ol-tools"><input type="search" id="ol-find" aria-label="Search this outline" placeholder="Find in outline" value="${esc(query)}">${button('expand','Expand all','Expand all branches')}${button('collapse','Fold all','Fold all branches')}</div>
- <div id="ol-rows"></div>${button('add','＋ Add bullet','Add a top-level bullet','','ol-add')}
- </div><div class="ol-bar" role="toolbar" aria-label="Bullet actions">${[['insert','＋','New bullet'],['outdent','⇤','Outdent'],['indent','⇥','Indent'],['up','↑','Move up'],['down','↓','Move down'],['done','✓','Toggle complete'],['note','✎','Edit note'],['delete','×','Delete branch']].map(a=>button(...a)).join('')}</div>`}</div></div>`;
- if(sid)draw()
+ <div class="ol-tools"><div class="ol-view-switch" role="group" aria-label="Subject view"><button type="button" data-ol="viewOutline" aria-pressed="${subjectView==='outline'}">Outline</button><button type="button" data-ol="viewMap" aria-pressed="${subjectView==='map'}">Mind Map</button></div><input type="search" id="ol-find" aria-label="Search this outline" placeholder="${subjectView==='map'?'Find in mind map':'Find in outline'}" value="${esc(query)}">${button('expand','Expand all','Expand all branches')}${button('collapse','Fold all','Fold all branches')}</div>
+ ${subjectView==='map'?`<div class="mm-toolbar" role="toolbar" aria-label="Mind map tools"><div class="mm-zoom-group">${button('mmZoomOut','−','Zoom out')}${button('mmReset','<span id="mm-percent">'+mapZoom+'%</span>','Reset zoom to 100%')}${button('mmZoomIn','+','Zoom in')}${button('mmFit','Fit','Fit map to view')}</div>${button('mmAdd','＋ Add node','Add a top-level node','','mm-add')}</div><div id="mm-viewport" tabindex="0" aria-label="Mind map. Scroll horizontally or vertically to explore."><div id="mm-canvas"></div></div>`:`<div id="ol-rows"></div>${button('add','＋ Add bullet','Add a top-level bullet','','ol-add')}`}
+ </div>${subjectView==='outline'?`<div class="ol-bar" role="toolbar" aria-label="Bullet actions">${[['insert','＋','New bullet'],['outdent','⇤','Outdent'],['indent','⇥','Indent'],['up','↑','Move up'],['down','↓','Move down'],['done','✓','Toggle complete'],['note','✎','Edit note'],['delete','×','Delete branch']].map(a=>button(...a)).join('')}</div>`:''}`}</div></div>`;
+ if(sid){
+  draw();
+  if(subjectView==='map'){
+   const root=page.querySelector('.mm-root'),viewport=$('mm-viewport');
+   if(root&&viewport){const r=root.getBoundingClientRect(),v=viewport.getBoundingClientRect();if(r.top<v.top||r.bottom>v.bottom)viewport.scrollTop+=(r.top+r.height/2)-(v.top+v.height/2)}
+  }
+ }
 }
+// BEGIN MIND MAP: one lightweight view of the existing outline rows.
+function mapRows(rows,q){
+ const result=[],matches=new Set(),parents=[];
+ if(q)rows.forEach((r,i)=>{parents.length=r.depth;if((r.text+' '+r.note).toLowerCase().includes(q)){matches.add(i);parents.forEach(p=>matches.add(p))}parents.push(i)});
+ let hide=Infinity;
+ for(let i=0;i<rows.length;i++){
+  const r=rows[i],branch=rows[i+1]?.depth>r.depth;
+  if(q?!matches.has(i):r.depth>hide)continue;
+  hide=r.fold&&branch?r.depth:Infinity;
+  result.push({r,branch,hit:!!q&&(r.text+' '+r.note).toLowerCase().includes(q)})
+ }
+ return result
+}
+function mapNode({r,branch,hit},q){
+ const folded=r.fold&&!q;
+ return `<div class="mm-node ${r.done?'mm-checked':''} ${hit?'mm-hit':''} ${r.id===active?'mm-active':''}" data-node="${esc(r.id)}">
+ <button type="button" class="plain mm-check" data-ol="mmDone" data-key="${esc(r.id)}" aria-label="${r.done?'Mark incomplete':'Mark complete'}" aria-pressed="${r.done}">${r.done?'✓':'○'}</button>
+ <button type="button" class="plain mm-label" data-ol="mmEdit" data-key="${esc(r.id)}" title="Edit node and note"><span>${esc(r.text||'Untitled node')}</span>${r.note?'<small class="mm-note">✎ Note</small>':''}</button>
+ ${branch?`<button type="button" class="plain mm-fold" data-ol="mmFold" data-key="${esc(r.id)}" aria-label="${folded?'Expand branch':'Fold branch'}" aria-expanded="${!folded}" ${q?'disabled title="Clear search to fold branches"':''}>${folded?'+':'−'}</button>`:''}</div>`
+}
+function mapMarkup(d,q){
+ const entries=mapRows(d.rows,q),colors=palette;
+ let html='<div class="mm-tree"><div class="mm-root">'+esc(d.name)+'</div>';
+ if(!entries.length)return html+'<div class="mm-empty">'+(q?'No matching nodes':'Add a node to start your mind map.')+'</div></div>';
+ html+='<ul class="mm-children mm-first">';let branchIndex=0;
+ // Preorder traversal; close nested lists when the next visible row ascends.
+ for(let i=0;i<entries.length;i++){
+  const entry=entries[i],depth=entry.r.depth,next=entries[i+1]?.r.depth??-1;
+  html+='<li class="mm-branch"'+(depth===0?' style="--branch-color:'+colors[branchIndex++%colors.length]+'"':'')+'>'+mapNode(entry,q);
+  if(next>depth)html+='<ul class="mm-children">';
+  else{html+='</li>';for(let j=depth;j>Math.max(next,0);j--)html+='</ul></li>'}
+ }
+ return html+'</ul></div>'
+}
+function setMapZoom(value){
+ mapZoom=Math.max(35,Math.min(150,Math.round(value)));
+ const canvas=$('mm-canvas');if(canvas)canvas.style.zoom=mapZoom/100;
+ const percent=$('mm-percent');if(percent)percent.textContent=mapZoom+'%';
+ const out=page.querySelector('[data-ol="mmZoomOut"]'),inside=page.querySelector('[data-ol="mmZoomIn"]');
+ if(out)out.disabled=mapZoom<=35;if(inside)inside.disabled=mapZoom>=150
+}
+function fitMap(){
+ const viewport=$('mm-viewport'),canvas=$('mm-canvas');if(!viewport||!canvas)return;
+ canvas.style.zoom=1;
+ const w=canvas.offsetWidth,h=canvas.offsetHeight;
+ if(w&&h&&viewport.clientWidth&&viewport.clientHeight)setMapZoom(Math.min(100,(viewport.clientWidth-4)/w*100,(viewport.clientHeight-4)/h*100));
+ else setMapZoom(100);
+ viewport.scrollLeft=viewport.scrollTop=0
+}
+function drawMap(){
+ const canvas=$('mm-canvas');if(!canvas||!doc())return;
+ const viewport=$('mm-viewport'),left=viewport?.scrollLeft||0,top=viewport?.scrollTop||0;
+ canvas.innerHTML=mapMarkup(doc(),query.trim().toLowerCase());setMapZoom(mapZoom);
+ if(viewport){viewport.scrollLeft=left;viewport.scrollTop=top}
+}
+function changeSubjectView(mode,focusId=''){
+ if(subjectView===mode)return;
+ subjectView=mode;paint();
+ if(focusId&&mode==='outline'){active=focusId;draw();focus(focusId)}
+}
+function mapToggle(op,id){
+ const r=doc()?.rows.find(x=>x.id===id);if(!r||op==='mmFold'&&query.trim())return;
+ const field=op==='mmFold'?'fold':'done',before=r[field];active=id;r[field]=!r[field];
+ if(!store())r[field]=before;
+ drawMap();page.querySelector('[data-ol="'+op+'"][data-key="'+id+'"]')?.focus({preventScroll:true})
+}
+function mapEdit(id='',parentId=''){
+ const owner=doc(),rows=owner.rows,existing=rows.find(r=>r.id===id),parent=rows.find(r=>r.id===parentId);
+ if(id&&!existing||parentId&&!parent)return;
+ openDialog(dialog,head(existing?'Edit node':parent?'Add child node':'Add node')+`<form class="modalbody" id="mm-edit-form"><label for="mm-text">Node text</label><textarea id="mm-text" rows="4" placeholder="Write an idea…">${esc(existing?.text||'')}</textarea><label for="mm-note" style="margin-top:12px">Note</label><textarea id="mm-note" rows="4" placeholder="Optional note">${esc(existing?.note||'')}</textarea><label style="display:flex;align-items:center;gap:8px;margin-top:12px"><input type="checkbox" id="mm-done" ${existing?.done?'checked':''}> Completed</label><div class="footer">${existing?'<button type="button" id="mm-open-outline">Open in Outline</button><button type="button" id="mm-child">Add child</button>':''}<button class="primary">Save</button></div></form>`);
+ $('mm-text').focus();
+ if(existing){
+  $('mm-open-outline').onclick=()=>{
+   let level=existing.depth,changed=false;
+   for(let i=rows.indexOf(existing)-1;i>=0&&level;i--)if(rows[i].depth<level){changed ||= rows[i].fold;rows[i].fold=false;level=rows[i].depth}
+   if(changed)store();dialog.close();query='';changeSubjectView('outline',existing.id)
+  };
+  $('mm-child').onclick=()=>{if($('mm-text').value!==existing.text||$('mm-note').value!==existing.note||$('mm-done').checked!==existing.done){notify('Save your node changes before adding a child.');return}mapEdit('',existing.id)};
+ }
+ $('mm-edit-form').onsubmit=e=>{
+  e.preventDefault();if(doc()!==owner||owner.rows!==rows||existing&&!rows.includes(existing)||parent&&!rows.includes(parent))return;
+  const before=existing?{...existing}:null,oldFold=parent?.fold,n=existing||row(parent?parent.depth+1:0);
+  n.text=$('mm-text').value;n.note=$('mm-note').value;n.done=!!$('mm-done').checked;
+  if(!existing){if(parent){parent.fold=false;rows.splice(end(rows,rows.indexOf(parent)),0,n)}else rows.push(n)}
+  if(!store()){if(existing)Object.assign(existing,before);else{rows.splice(rows.indexOf(n),1);if(parent)parent.fold=oldFold}return}
+  active=n.id;if(!existing){query='';$('ol-find').value=''}
+  dialog.close();drawMap();page.querySelector('.mm-node[data-node="'+n.id+'"]')?.scrollIntoView({block:'nearest',inline:'nearest'})
+ }
+}
+// END MIND MAP
 function draw(){
  cancelBranch();
+ if(subjectView==='map'){drawMap();return}
  const rows=doc().rows,q=query.trim().toLowerCase(),matches=new Set(),parents=[];
  if(q)rows.forEach((r,i)=>{parents.length=r.depth;if((r.text+' '+r.note).toLowerCase().includes(q)){matches.add(i);parents.forEach(p=>matches.add(p))}parents.push(i)});
  let html='',hide=Infinity,first='',found=false;
@@ -527,7 +624,7 @@ function searchDialog(){
   if(!h.r)return;
   const rows=doc().rows;let level=h.r.depth,changed=false;
   for(let i=rows.indexOf(h.r)-1;i>=0&&level;i--)if(rows[i].depth<level){changed ||= rows[i].fold;rows[i].fold=false;level=rows[i].depth}
-  if(changed)store();active=h.r.id;draw();focus(active,h.note?'note':'text',0)
+  if(changed)store();active=h.r.id;draw();if(subjectView==='map')page.querySelector('.mm-node[data-node=+active+]')?.scrollIntoView({block:'center',inline:'center'});else focus(active,h.note?'note':'text',0)
  }
  input.oninput=search;
  input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();openHit(hits[0])}};
@@ -550,6 +647,11 @@ document.addEventListener('click',e=>{
  if(op==='topic')select(id);
  else if(op==='subject')select(tid,id);
  else if(op==='search')searchDialog();
+ else if(op==='viewOutline'||op==='viewMap')changeSubjectView(op==='viewMap'?'map':'outline');
+ else if(op==='mmFold'||op==='mmDone')mapToggle(op,id);
+ else if(op==='mmEdit'||op==='mmAdd')mapEdit(op==='mmEdit'?id:'');
+ else if(op==='mmFit')fitMap();
+ else if(op==='mmZoomIn'||op==='mmZoomOut'||op==='mmReset')setMapZoom(op==='mmReset'?100:mapZoom+(op==='mmZoomIn'?15:-15));
  else if(op==='drawer'){drawer=!drawer;page.querySelector('.ol-layout').classList.toggle('browsing',drawer);resize();page.scrollIntoView({block:'start'})}
  else if(['newTopic','editTopic','newSubject','editSubject'].includes(op))manage(op,id);
  else if(op==='export')exportDialog();
@@ -582,7 +684,7 @@ if(window.ResizeObserver)new ResizeObserver(entries=>{
  if(visible&&lastWidth!==w){lastWidth=w;resize()}
 }).observe(page);
 window.lifeOutline={
- capture:()=>({tid,sid,active,query,noteId,drawer}),
+ capture:()=>({tid,sid,active,query,noteId,drawer,subjectView,mapZoom}),
  restore(o){
   if(!o||!Object.hasOwn(topics(),o.tid))return;
   tid=o.tid;sid=Object.hasOwn(topic().subjects,o.sid)?o.sid:'';
@@ -591,7 +693,7 @@ window.lifeOutline={
    query=typeof o.query==='string'?o.query:'';
    noteId=doc().rows.some(r=>r.id===o.noteId)?o.noteId:''
   }
-  drawer=!!o.drawer
+  drawer=!!o.drawer;subjectView=o.subjectView==='map'?'map':'outline';mapZoom=Number.isFinite(o.mapZoom)?Math.min(150,Math.max(35,Math.round(o.mapZoom))):100
  },
  show(on){
  if(!on){cancelBranch();finishTopicDrag(false);finishSubjectDrag(false)}nav.hidden=page.hidden=!on;$('mode-outline').classList.toggle('selected',on);
