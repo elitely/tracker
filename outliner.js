@@ -413,11 +413,58 @@ function mapRows(rows,q){
  }
  return result
 }
+// Website addresses are a presentation feature, not a new stored node type.
+function websiteLinks(text){
+ const value=String(text||''),pattern=/(?:https?:\/\/|www\.)[^\s<>"'`]+/gi,links=[];
+ for(const match of value.matchAll(pattern)){
+  const start=match.index;
+  if(start>0&&/[\w@]/.test(value[start-1]))continue;
+  let raw=match[0];
+  // Remove prose punctuation and unmatched closing brackets, but preserve
+  // balanced parentheses (e.g. Wikipedia articles) and all URL query data.
+  let previous;
+  do{
+   previous=raw;raw=raw.replace(/[.,;:!?]+$/,'');
+   for(const [open,close] of [['(',')'],['[',']'],['{','}']]){
+    if(raw.endsWith(close)&&raw.split(close).length>raw.split(open).length)raw=raw.slice(0,-1)
+   }
+  }while(raw!==previous);
+  try{
+   const url=new URL(/^www\./i.test(raw)?'https://'+raw:raw);
+   if(!['http:','https:'].includes(url.protocol)||!url.hostname||url.username||url.password)continue;
+   links.push({start,end:start+raw.length,raw,href:url.href,host:url.hostname})
+  }catch{}
+ }
+ return links
+}
+function websiteAnchor(link,content,cls='ol-website-link'){
+ return `<a class="${cls}" href="${esc(link.href)}" target="_blank" rel="noopener noreferrer" title="${esc('Open '+link.raw+' in a new tab')}" aria-label="${esc('Open '+link.raw+' in a new tab')}">${content}<span class="ol-link-icon" aria-hidden="true">↗</span></a>`
+}
+function websiteChips(links){
+ return links.map(link=>websiteAnchor(link,esc(link.raw),'ol-website-link ol-web-chip')).join('')
+}
+function outlineWebsiteLinks(r){
+ const links=[...websiteLinks(r.text),...websiteLinks(r.note)],seen=new Set();
+ return websiteChips(links.filter(l=>!seen.has(l.href)&&(seen.add(l.href),true)))
+}
+function mapLabel(r){
+ const links=websiteLinks(r.text),notes=websiteLinks(r.note).filter(link=>!links.some(l=>l.href===link.href));
+ const note=r.note?'<small class="mm-note">✎ Note</small>':'';
+ if(!links.length&&!notes.length)return `<button type="button" class="plain mm-label" data-ol="mmEdit" data-key="${esc(r.id)}" title="Edit node and note"><span>${esc(r.text||'Untitled node')}</span>${note}</button>`;
+ let label='';
+ if(links.length===1)label=websiteAnchor(links[0],esc(r.text||links[0].raw),'ol-website-link mm-web-primary');
+ else if(links.length>1){
+  let at=0;
+  for(const link of links){label+=esc(r.text.slice(at,link.start))+websiteAnchor(link,esc(link.raw));at=link.end}
+  label+=esc(r.text.slice(at))
+ }else label=esc(r.text||'Untitled node');
+ return `<div class="mm-label mm-link-label">${label}${note}${notes.length?'<div class="ol-web-links mm-note-links">'+websiteChips(notes)+'</div>':''}</div>${button('mmEdit','✎','Edit linked node and note',r.id,'mm-edit-link')}`
+}
 function mapNode({r,branch,hit,count=0},q,side='',parent=''){
  const folded=r.fold&&!q;
  return `<div class="mm-node ${r.done?'mm-checked':''} ${hit?'mm-hit':''} ${r.id===active?'mm-active':''}" data-node="${esc(r.id)}"${side?' data-mm-side="'+side+'" data-mm-parent="'+esc(parent)+'"':''}>
  <button type="button" class="plain mm-check" data-ol="mmDone" data-key="${esc(r.id)}" aria-label="${r.done?'Mark incomplete':'Mark complete'}" aria-pressed="${r.done}">${r.done?'✓':'○'}</button>
- <button type="button" class="plain mm-label" data-ol="mmEdit" data-key="${esc(r.id)}" title="Edit node and note"><span>${esc(r.text||'Untitled node')}</span>${r.note?'<small class="mm-note">✎ Note</small>':''}</button>
+ ${mapLabel(r)}
  ${branch?`<button type="button" class="plain mm-fold" data-ol="mmFold" data-key="${esc(r.id)}" aria-label="${folded?'Expand branch':'Fold branch'}" aria-expanded="${!folded}" ${q?'disabled title="Clear search to fold branches"':''}>${folded?(side?count:'+'):'−'}</button>`:''}</div>`
 }
 function mapMarkup(d,q){
@@ -605,7 +652,7 @@ function draw(){
   ${branch?button('fold',r.fold&&!q?'▸':'▾',r.fold?'Expand':'Collapse',r.id,'ol-fold'):'<span></span>'}
   ${button('done',r.done?'✓':'●',r.done?'Mark unfinished':'Mark complete',r.id,'ol-dot')}
   <div><textarea rows="1" aria-label="Bullet ${i+1}" data-field="text" placeholder="Write an idea…">${esc(r.text)}</textarea>
-  ${r.note||noteId===r.id?'<textarea rows="1" aria-label="Bullet note" data-field="note" placeholder="Add a note…">'+esc(r.note)+'</textarea>':''}</div></div>`
+  ${r.note||noteId===r.id?'<textarea rows="1" aria-label="Bullet note" data-field="note" placeholder="Add a note…">'+esc(r.note)+'</textarea>':''}<div class="ol-web-links">${outlineWebsiteLinks(r)}</div></div></div>`
  }
  $('ol-rows').innerHTML=html||(q?'<p class="muted">No matching bullets</p>':'');
  resize();if(!found)active=first;highlight()
@@ -762,7 +809,8 @@ page.addEventListener('input',e=>{
  const el=e.target;
  if(el.id==='ol-find'){query=el.value;draw();return}
  if(!el.dataset.field)return;
- const r=doc().rows.find(x=>x.id===el.closest('.ol-row').dataset.node);r[el.dataset.field]=el.value;fit(el);store()
+ const rowEl=el.closest('.ol-row'),r=doc().rows.find(x=>x.id===rowEl.dataset.node);if(!r)return;
+ r[el.dataset.field]=el.value;fit(el);const links=rowEl.querySelector?.('.ol-web-links');if(links)links.innerHTML=outlineWebsiteLinks(r);store()
 });
 page.addEventListener('keydown',e=>{
  const el=e.target;if(!el.dataset.field||e.isComposing||query.trim())return;
