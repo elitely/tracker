@@ -13,9 +13,9 @@
 .ol-name small,#ol-save,.ol-crumb{color:var(--muted)}
 .ol-item:hover,.ol-overview:hover,.ol-bar button:hover{background:color-mix(in srgb,var(--select) 55%,transparent)}
 #outline-nav .picked,#outline-page .picked{background:var(--select);color:var(--active-ink,#164d71);box-shadow:inset 3px 0 var(--blue)}
-.ol-doc{min-width:0;display:flex;flex-direction:column;padding-left:clamp(12px,2.4vw,44px)}
+.ol-doc{min-width:0;display:flex;flex-direction:column;padding-left:4px}
 .ol-top{border-bottom:1px solid var(--line);padding:4px 0 10px}
-.ol-paper{width:100%;max-width:880px;margin:18px auto;flex:1;min-width:0}
+.ol-paper{width:100%;max-width:880px;margin:18px 0;flex:1;min-width:0}
 .ol-title{justify-content:space-between}
 .ol-title h1{font-size:1.55em;overflow-wrap:anywhere;margin:5px 0 12px;min-width:0}
 .ol-crumb{font-size:.85em;padding:3px 0;white-space:normal;overflow-wrap:anywhere;text-align:left}
@@ -45,7 +45,7 @@
  .ol-sub,.browsing .ol-doc{display:none}
  .browsing .ol-sub{display:block;position:static;border:0;padding:4px;max-height:none}
  #outline-page .ol-phone{display:block}
- .ol-paper{margin:12px auto}
+ .ol-paper{margin:12px 0}
  .ol-top{gap:2px}
  .ol-top button{padding:7px}
  #ol-save{font-size:.71em}
