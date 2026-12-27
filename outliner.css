@@ -223,3 +223,10 @@
  .ol-compact-toolbar .mm-toolbar button,.ol-compact-toolbar .ol-view-switch button,.ol-control-right button{min-height:34px}
  .ol-map-layout #mm-viewport{min-height:220px;flex-basis:220px}
 }
+
+/* Markdown import preview keeps the confirmation dialog compact. */
+.ol-import-tree:empty{display:none}
+.ol-import-tree{margin-top:8px;padding:8px 10px;max-height:180px;overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:7px;font-size:.83em}
+.ol-import-preview-row{padding:2px 0 2px calc(var(--import-depth)*12px);white-space:pre-wrap;overflow-wrap:anywhere}
+#ol-import-source{resize:vertical;min-height:90px}
+#ol-import-confirm:disabled{opacity:.45;cursor:default}

@@ -383,12 +383,12 @@ function paint(){
  const d=doc();
  paintTopics();
  const menu='<button class="plain mobile-menu" data-act="menu" aria-label="Topics and sections">☰</button><button class="plain desktop-collapse" data-act="collapse-sidebar" aria-label="Toggle sidebar">☰</button>'+cloudBadgeMarkup();
- if(!t){page.innerHTML='<div class="ol-top">'+menu+'<h1>Outliner</h1></div><div class="ol-empty"><h2>Start with a topic</h2>'+button('newTopic','＋ New topic','Add topic','','primary')+'</div>';return}
+ if(!t){page.innerHTML='<div class="ol-top">'+menu+'<h1>Outliner</h1></div><div class="ol-empty"><h2>Start with a topic</h2>'+button('newTopic','＋ New topic','Add topic','','primary')+' '+button('importMarkdown','Import Markdown','Import an XMind Markdown outline','','primary')+'</div>';return}
 
  page.innerHTML=`<div class="ol-layout ${drawer?'browsing':''} ${subjectView==='map'&&sid?'ol-map-layout':''}">
  <aside class="ol-sub" id="ol-sub-panel"><div class="ol-head">Subjects ${button('newSubject','＋','Add subject')}${button('drawer','×','Close subjects','','ol-phone')}</div>
  <div id="ol-subjects-order">${subjectMarkup(t)}</div><div id="ol-subject-order-announcement" class="tracker-order-announcement" role="status"></div></aside>
- <div class="ol-doc"><div class="ol-top">${menu}${button('drawer','Subjects','Show subjects','','ol-phone')}${button('search','Search all','Search all outlines','','ol-global')}<span class="ol-spacer"></span><small id="ol-save">${saved?'Saved locally':'Save failed'}</small>${button('export','Export ↓','Export outlines')}</div>
+ <div class="ol-doc"><div class="ol-top">${menu}${button('drawer','Subjects','Show subjects','','ol-phone')}${button('search','Search all','Search all outlines','','ol-global')}<span class="ol-spacer"></span><small id="ol-save">${saved?'Saved locally':'Save failed'}</small>${button('importMarkdown','Import ↑','Import XMind Markdown outline')}${button('export','Export ↓','Export outlines')}</div>
  <div class="ol-paper ${subjectView==='map'&&sid?'ol-map-paper':''}">
  ${!sid?'<div class="ol-crumb">'+esc(t.name)+'</div><div class="ol-empty">'+button('newSubject','＋ New subject','Add subject','','primary')+'</div></div>':`
  <div class="ol-title"><h1 class="ol-subject-heading"><span class="ol-topic-name">${esc(t.name)}</span><span class="ol-path-separator" aria-hidden="true"> › </span><span class="ol-subject-name">${esc(d.name)}</span></h1>${button(sid?'editSubject':'editTopic','⋯','Edit subject',d.id)}</div>
@@ -778,6 +778,114 @@ function searchDialog(){
  box.onclick=e=>{const b=e.target.closest('[data-hit]');if(b)openHit(hits[Number(b.dataset.hit)])};
  input.focus()
 }
+// BEGIN MARKDOWN IMPORT — XMind exports use headings and nested Markdown lists.
+const MD_MAX_BYTES=2*1024*1024,MD_MAX_NODES=5000;
+function parseMarkdownOutline(source,fallbackName='Imported outline'){
+ const lines=String(source||'').replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').split('\n');
+ let name=fallbackName.trim()||'Imported outline',rootSeen=false,started=false,fence=null;
+ const rows=[],headings=[],lists=[];
+ const last=()=>rows[rows.length-1];
+ const add=(depth,text,done=false)=>{
+  if(rows.length>=MD_MAX_NODES)throw Error('This outline exceeds the 5,000-node import limit. Split the Markdown file into smaller sections.');
+  const r={depth,text,note:'',done,fold:false};rows.push(r);return r
+ };
+ const append=(r,field,value)=>{r[field]+=(r[field]?'\n':'')+value};
+ const indentation=raw=>{let n=0;for(const c of raw)n+=c==='\t'?4-n%4:1;return n};
+ for(const raw of lines){
+  const trimmed=raw.trim();
+  if(fence){
+   append(fence.node,'note',raw);
+   const closing=trimmed.match(/^(`{3,}|~{3,})\s*$/);
+   if(closing&&closing[1][0]===fence.mark[0]&&closing[1].length>=fence.mark.length)fence=null;
+   continue
+  }
+  if(!trimmed)continue;
+  const opening=trimmed.match(/^(`{3,}|~{3,})/);
+  if(opening){
+   const node=last()||add(0,'Code block');append(node,'note',raw);fence={node,mark:opening[1]};started=true;continue
+  }
+  const heading=raw.match(/^ {0,3}(#{1,6})[ \t]+(.+?)\s*$/);
+  if(heading){
+   const level=heading[1].length,text=heading[2].replace(/[ \t]+#+[ \t]*$/,'').trim();
+   if(!started&&level===1&&text){name=text;rootSeen=true;started=true;continue}
+   started=true;lists.length=0;
+   while(headings.length&&headings.at(-1).level>=level)headings.pop();
+   const depth=headings.length?headings.at(-1).depth+1:0;
+   add(depth,text);headings.push({level,depth});continue
+  }
+  const bullet=raw.match(/^([ \t]*)(?:[-+*]|\d+[.)])[ \t]+(.*)$/);
+  if(bullet){
+   started=true;const indent=indentation(bullet[1]);
+   while(lists.length&&lists.at(-1).indent>=indent)lists.pop();
+   const depth=lists.length?lists.at(-1).depth+1:headings.length?headings.at(-1).depth+1:0;
+   let text=bullet[2].trim(),done=false;
+   const check=text.match(/^\[([ xX])\](?:[ \t]+|$)(.*)$/);
+   if(check){done=check[1].toLowerCase()==='x';text=check[2]}
+   add(depth,text,done);lists.push({indent,depth});continue
+  }
+  // Preserve non-outline text instead of silently dropping it. XMind notes
+  // written as blockquotes become notes; other text is a continuation.
+  started=true;
+  if(/^>/.test(trimmed)){
+   const value=trimmed.replace(/^>[ \t]?/,'');append(last()||add(0,'Note'),'note',value)
+  }else if(last())append(last(),'text',trimmed);
+  else add(0,trimmed)
+ }
+ if(!rows.length)throw Error(rootSeen?'The file has a title but no outline nodes.':'No outline nodes were found in the Markdown.');
+ return {name,rows,branches:rows.filter(r=>r.depth===0).length,maxDepth:rows.reduce((m,r)=>Math.max(m,r.depth+1),0)}
+}
+function importMarkdownDialog(){
+ const options=topicList();
+ openDialog(dialog,head('Import XMind Markdown')+`<form class="modalbody" id="ol-import-form"><p class="fieldhelp" style="margin:0 0 12px">Import a Markdown outline as a new subject. Existing subjects are not replaced.</p><label for="ol-import-file">Markdown file</label><input id="ol-import-file" type="file" accept=".md,.markdown,.txt,text/markdown,text/plain"><label for="ol-import-source" style="margin-top:12px">Or paste Markdown</label><textarea id="ol-import-source" rows="5" placeholder="# Mind map title&#10;## Main branch&#10;### Child branch&#10;- Nested item"></textarea><div class="row" style="margin-top:8px"><button type="button" id="ol-import-preview">Preview</button><span id="ol-import-status" class="fieldhelp" role="status"></span></div><div id="ol-import-tree" class="ol-import-tree" aria-label="Preview of imported outline"></div><label for="ol-import-topic" style="margin-top:12px">Destination topic</label><select id="ol-import-topic">${options.map(t=>`<option value="${esc(t.id)}" ${t.id===tid?'selected':''}>${esc(t.name)}</option>`).join('')}<option value="" ${!options.length?'selected':''}>＋ Create new topic</option></select><div id="ol-import-new-wrap" class="${options.length?'hidden':''}" style="margin-top:8px"><label for="ol-import-new-topic">New topic name</label><input id="ol-import-new-topic" maxlength="200" placeholder="Topic name"></div><label for="ol-import-name" style="margin-top:12px">Subject name</label><input id="ol-import-name" required placeholder="From Markdown title"><label style="display:flex;gap:8px;align-items:center;margin-top:12px"><input type="checkbox" id="ol-import-fold" checked> Fold deeper branches initially</label><div class="footer"><button type="submit" class="primary" id="ol-import-confirm" disabled>Import as new subject</button></div></form>`);
+ const form=$('ol-import-form'),file=$('ol-import-file'),source=$('ol-import-source'),status=$('ol-import-status'),tree=$('ol-import-tree'),destination=$('ol-import-topic'),name=$('ol-import-name'),confirmButton=$('ol-import-confirm');
+ let parsed=null,filename='Imported outline',readToken=0;
+ const invalidate=(message='')=>{parsed=null;confirmButton.disabled=true;tree.innerHTML='';status.textContent=message};
+ function preview(){
+  invalidate();
+  try{
+   if(new Blob([source.value]).size>MD_MAX_BYTES)throw Error('The Markdown is larger than 2 MB. Split it into smaller files.');
+   parsed=parseMarkdownOutline(source.value,filename);name.value=parsed.name;
+   status.textContent=parsed.rows.length+' nodes · '+parsed.branches+' main branches · '+parsed.maxDepth+' levels';
+   tree.innerHTML=parsed.rows.slice(0,16).map(r=>`<div class="ol-import-preview-row" style="--import-depth:${Math.min(r.depth,8)}">${r.done?'✓':'•'} ${esc(r.text)}</div>`).join('')+(parsed.rows.length>16?'<div class="muted tiny">… '+(parsed.rows.length-16)+' more nodes</div>':'');
+   confirmButton.disabled=false
+  }catch(e){invalidate(e.message||'Could not parse Markdown.')}
+ }
+ source.oninput=()=>{readToken++;invalidate('Click Preview to parse updated Markdown.')};
+ $('ol-import-preview').onclick=()=>{readToken++;preview()};
+ file.onchange=async()=>{
+  const selected=file.files?.[0],token=++readToken;if(!selected)return;
+  invalidate('Reading Markdown…');source.value='';name.value='';
+  if(selected.size>MD_MAX_BYTES){invalidate('The file is larger than 2 MB. Split it into smaller files.');return}
+  try{
+   const content=await selected.text();
+   if(token!==readToken||$('ol-import-form')!==form)return;
+   filename=selected.name.replace(/\.(md|markdown|txt)$/i,'')||'Imported outline';source.value=content;preview()
+  }catch(e){if(token===readToken&&$('ol-import-form')===form)invalidate('Could not read the Markdown file.')}
+ };
+ destination.onchange=()=>$('ol-import-new-wrap').classList.toggle('hidden',!!destination.value);
+ form.onsubmit=e=>{
+  e.preventDefault();if(!parsed)return;
+  const title=name.value.trim(),chosen=destination.value,newName=$('ol-import-new-topic').value.trim();
+  if(!title){status.textContent='Enter a subject name.';return}
+  if(!chosen&&!newName){status.textContent='Enter a name for the new topic.';return}
+  let target=chosen?topics()[chosen]:null;
+  if(chosen&&!target){status.textContent='That topic no longer exists. Reopen the importer.';return}
+  const oldTopicOrder=state.topicOrder,priorTopics=topicList().map(t=>t.id),createdTopic=!target;
+  if(createdTopic){target=makeDoc(newName);target.subjects=Object.create(null)}
+  const subject=makeDoc(title),fold=$('ol-import-fold').checked;
+  subject.rows=parsed.rows.map((r,i)=>({...r,id:uid(),fold:!!(fold&&r.depth>=1&&parsed.rows[i+1]?.depth>r.depth)}));
+  const oldOrder=target.subjectOrder,nextOrder=subjectList(target).map(s=>s.id).concat(subject.id);
+  target.subjects[subject.id]=subject;target.subjectOrder=nextOrder;
+  if(createdTopic){topics()[target.id]=target;state.topicOrder=priorTopics.concat(target.id)}
+  if(!store()){
+   if(createdTopic){delete topics()[target.id];state.topicOrder=oldTopicOrder}
+   else{delete target.subjects[subject.id];if(oldOrder===undefined)delete target.subjectOrder;else target.subjectOrder=oldOrder}
+   status.textContent='Save failed. Nothing was imported; please free up local storage and retry.';return
+  }
+  dialog.close();select(target.id,subject.id);notify('Imported '+subject.rows.length+' nodes into '+target.name+'.');
+ };
+}
+// END MARKDOWN IMPORT
 function exportDialog(){
  openDialog(dialog,head('Export outlines')+`<form class="modalbody" id="ol-export"><label for="ol-scope">Include</label><select id="ol-scope">${sid?'<option value="subject">Current subject with topic name</option>':''}<option value="topic">This topic and all subjects</option><option value="all">All topics and subjects</option></select><label for="ol-format">Format</label><select id="ol-format"><option value="md">Markdown</option><option value="txt">Plain text</option><option value="opml">OPML</option></select><div class="footer"><button class="primary">Download</button></div></form>`);
  $('ol-export').onsubmit=e=>{e.preventDefault();let scope=$('ol-scope').value,fmt=$('ol-format').value;
@@ -803,6 +911,7 @@ document.addEventListener('click',e=>{
  else if(op==='mmZoomIn'||op==='mmZoomOut'||op==='mmReset')setMapZoom(op==='mmReset'?100:mapZoom+(op==='mmZoomIn'?15:-15));
  else if(op==='drawer'){drawer=!drawer;page.querySelector('.ol-layout').classList.toggle('browsing',drawer);resize();page.scrollIntoView({block:'start'})}
  else if(['newTopic','editTopic','newSubject','editSubject'].includes(op))manage(op,id);
+ else if(op==='importMarkdown')importMarkdownDialog();
  else if(op==='export')exportDialog();
  else if(op==='expand'||op==='collapse'){doc().rows.forEach(r=>r.fold=op==='collapse');store();draw()}
  else change(op,id||active)
