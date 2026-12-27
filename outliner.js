@@ -1,7 +1,7 @@
 'use strict';
 (()=>{
 const nav=$('outline-nav'),page=$('outline-page'),dialog=$('editor');
-let tid='',sid='',active='',drawer=false,visible=false,previous=null,query='',noteId='',saved=true,subjectView='outline',mapZoom=100;
+let tid='',sid='',active='',drawer=false,visible=false,previous=null,query='',noteId='',saved=true,subjectView='outline',mapZoom=100,mapStyle='boxed';
 const topics=()=>state.outlines,topic=()=>topics()[tid],doc=()=>topic()?.subjects[sid]||topic();
 const ordered=m=>Object.values(m).sort((a,b)=>a.created.localeCompare(b.created)||a.id.localeCompare(b.id));
 const row=(depth=0,text='')=>({id:uid(),depth,text,note:'',done:false,fold:false});
@@ -375,7 +375,7 @@ window.addEventListener('blur',cancelBranch);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelBranch()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')cancelBranch()});
 function paint(){
- cancelBranch();
+ cancelBranch();stopMapPan();disconnectMapObserver();
  if(!visible)return;
  finishSubjectDrag(false);previous=state;
  if(!topic()){tid=topicList()[0]?.id||'';sid=''}
@@ -393,14 +393,11 @@ function paint(){
  ${!sid?'<div class="ol-empty">'+button('newSubject','＋ New subject','Add subject','','primary')+'</div></div>':`
  <div class="ol-title"><h1>${esc(d.name)}</h1>${button(sid?'editSubject':'editTopic','⋯','Edit subject',d.id)}</div>
  <div class="ol-tools"><div class="ol-view-switch" role="group" aria-label="Subject view"><button type="button" data-ol="viewOutline" aria-pressed="${subjectView==='outline'}">Outline</button><button type="button" data-ol="viewMap" aria-pressed="${subjectView==='map'}">Mind Map</button></div><input type="search" id="ol-find" aria-label="Search this outline" placeholder="${subjectView==='map'?'Find in mind map':'Find in outline'}" value="${esc(query)}">${button('expand','Expand all','Expand all branches')}${button('collapse','Fold all','Fold all branches')}</div>
- ${subjectView==='map'?`<div class="mm-toolbar" role="toolbar" aria-label="Mind map tools"><div class="mm-zoom-group">${button('mmZoomOut','−','Zoom out')}${button('mmReset','<span id="mm-percent">'+mapZoom+'%</span>','Reset zoom to 100%')}${button('mmZoomIn','+','Zoom in')}${button('mmFit','Fit','Fit map to view')}</div>${button('mmAdd','＋ Add node','Add a top-level node','','mm-add')}</div><div id="mm-viewport" tabindex="0" aria-label="Mind map. Scroll horizontally or vertically to explore."><div id="mm-canvas"></div></div>`:`<div id="ol-rows"></div>${button('add','＋ Add bullet','Add a top-level bullet','','ol-add')}`}
+ ${subjectView==='map'?`<div class="mm-toolbar" role="toolbar" aria-label="Mind map tools"><div class="mm-zoom-group">${button('mmZoomOut','−','Zoom out')}${button('mmReset','<span id="mm-percent">'+mapZoom+'%</span>','Reset zoom to 100%')}${button('mmZoomIn','+','Zoom in')}${button('mmFit','Fit','Fit map to view')}</div><div class="ol-view-switch mm-style-switch" role="group" aria-label="Mind map style"><button type="button" data-ol="mmBoxed" aria-pressed="${mapStyle==='boxed'}">Boxed</button><button type="button" data-ol="mmLined" aria-pressed="${mapStyle==='lined'}">Lined</button></div>${button('mmCenter','Center','Center on subject')}<small class="mm-pan-hint">Right-drag to pan</small>${button('mmAdd','＋ Add node','Add a top-level node','','mm-add')}</div><div id="mm-viewport" tabindex="0" aria-label="Mind map. Hold the right mouse button and drag to pan, or scroll to explore." title="Hold the right mouse button and drag to move the mind map"><div id="mm-pan-stage"><div id="mm-canvas"></div></div></div>`:`<div id="ol-rows"></div>${button('add','＋ Add bullet','Add a top-level bullet','','ol-add')}`}
  </div>${subjectView==='outline'?`<div class="ol-bar" role="toolbar" aria-label="Bullet actions">${[['insert','＋','New bullet'],['outdent','⇤','Outdent'],['indent','⇥','Indent'],['up','↑','Move up'],['down','↓','Move down'],['done','✓','Toggle complete'],['note','✎','Edit note'],['delete','×','Delete branch']].map(a=>button(...a)).join('')}</div>`:''}`}</div></div>`;
  if(sid){
   draw();
-  if(subjectView==='map'){
-   const root=page.querySelector('.mm-root'),viewport=$('mm-viewport');
-   if(root&&viewport){const r=root.getBoundingClientRect(),v=viewport.getBoundingClientRect();if(r.top<v.top||r.bottom>v.bottom)viewport.scrollTop+=(r.top+r.height/2)-(v.top+v.height/2)}
-  }
+  if(subjectView==='map')centerMapRoot()
  }
 }
 // BEGIN MIND MAP: one lightweight view of the existing outline rows.
@@ -416,12 +413,12 @@ function mapRows(rows,q){
  }
  return result
 }
-function mapNode({r,branch,hit},q){
+function mapNode({r,branch,hit,count=0},q,side='',parent=''){
  const folded=r.fold&&!q;
- return `<div class="mm-node ${r.done?'mm-checked':''} ${hit?'mm-hit':''} ${r.id===active?'mm-active':''}" data-node="${esc(r.id)}">
+ return `<div class="mm-node ${r.done?'mm-checked':''} ${hit?'mm-hit':''} ${r.id===active?'mm-active':''}" data-node="${esc(r.id)}"${side?' data-mm-side="'+side+'" data-mm-parent="'+esc(parent)+'"':''}>
  <button type="button" class="plain mm-check" data-ol="mmDone" data-key="${esc(r.id)}" aria-label="${r.done?'Mark incomplete':'Mark complete'}" aria-pressed="${r.done}">${r.done?'✓':'○'}</button>
  <button type="button" class="plain mm-label" data-ol="mmEdit" data-key="${esc(r.id)}" title="Edit node and note"><span>${esc(r.text||'Untitled node')}</span>${r.note?'<small class="mm-note">✎ Note</small>':''}</button>
- ${branch?`<button type="button" class="plain mm-fold" data-ol="mmFold" data-key="${esc(r.id)}" aria-label="${folded?'Expand branch':'Fold branch'}" aria-expanded="${!folded}" ${q?'disabled title="Clear search to fold branches"':''}>${folded?'+':'−'}</button>`:''}</div>`
+ ${branch?`<button type="button" class="plain mm-fold" data-ol="mmFold" data-key="${esc(r.id)}" aria-label="${folded?'Expand branch':'Fold branch'}" aria-expanded="${!folded}" ${q?'disabled title="Clear search to fold branches"':''}>${folded?(side?count:'+'):'−'}</button>`:''}</div>`
 }
 function mapMarkup(d,q){
  const entries=mapRows(d.rows,q),colors=palette;
@@ -437,12 +434,104 @@ function mapMarkup(d,q){
  }
  return html+'</ul></div>'
 }
+// Lined style: a two-sided tree retaining the same row IDs and controls.
+function linedMarkup(d,q){
+ const entries=mapRows(d.rows,q);
+ if(!entries.length)return '<div class="mm-tree mm-lined-tree"><div class="mm-root">'+esc(d.name)+'</div><div class="mm-empty">'+(q?'No matching nodes':'Add a node to start your mind map.')+'</div></div>';
+ const roots=d.rows.filter(r=>r.depth===0),rightRoots=new Set(roots.slice(0,Math.ceil(roots.length/2)).map(r=>r.id));
+ const counts=new Map(),stack=[];
+ for(let i=0;i<=d.rows.length;i++){
+  while(stack.length&&(i===d.rows.length||d.rows[stack.at(-1)].depth>=d.rows[i].depth)){
+   const j=stack.pop();counts.set(d.rows[j].id,i-j-1)
+  }
+  if(i<d.rows.length)stack.push(i)
+ }
+ const groups={left:[],right:[]};let side='right',parents=[];
+ for(const entry of entries){
+  const depth=entry.r.depth;
+  if(!depth)side=rightRoots.has(entry.r.id)?'right':'left';
+  const parent=depth?parents[depth-1]:'';
+  parents.length=depth;parents.push(entry.r.id);
+  groups[side].push({...entry,count:counts.get(entry.r.id)||0,parent})
+ }
+ function sideMarkup(side){
+  const list=groups[side];if(!list.length)return '';
+  let html='<ul class="mm-children mm-side mm-'+side+'">';
+  for(let i=0;i<list.length;i++){
+   const e=list[i],depth=e.r.depth,next=list[i+1]?.r.depth??-1;
+   html+='<li class="mm-branch" data-depth="'+depth+'">'+mapNode(e,q,side,e.parent);
+   if(next>depth)html+='<ul class="mm-children">';
+   else{html+='</li>';for(let j=depth;j>Math.max(next,0);j--)html+='</ul></li>'}
+  }
+  return html+'</ul>'
+ }
+ return '<div class="mm-tree mm-lined-tree"><svg class="mm-links" aria-hidden="true" focusable="false"></svg>'+sideMarkup('left')+'<div class="mm-root">'+esc(d.name)+'</div>'+sideMarkup('right')+'</div>'
+}
+let mapObserver=null;
+function disconnectMapObserver(){mapObserver?.disconnect();mapObserver=null}
+function drawLinedConnectors(){
+ if(subjectView!=='map'||mapStyle!=='lined')return;
+ const tree=page.querySelector('.mm-lined-tree'),svg=tree?.querySelector('.mm-links'),root=tree?.querySelector('.mm-root');
+ if(!svg||!root)return;
+ const rect=tree.getBoundingClientRect(),w=tree.offsetWidth,h=tree.offsetHeight;
+ if(!rect.width||!rect.height||!w||!h)return;
+ const sx=rect.width/w,sy=rect.height/h,point=(x,y)=>[(x-rect.left)/sx,(y-rect.top)/sy];
+ const nodes=[...tree.querySelectorAll('.mm-node[data-mm-side]')],lookup=new Map(nodes.map(n=>[n.dataset.node,n]));
+ const paths=[];
+ for(const node of nodes){
+  const parent=node.dataset.mmParent?lookup.get(node.dataset.mmParent):root;
+  if(!parent)continue;
+  const left=node.dataset.mmSide==='left',p=parent.getBoundingClientRect(),n=node.getBoundingClientRect(),isRoot=parent===root;
+  const [x1,y1]=point(left?p.left:p.right,isRoot?p.top+p.height/2:p.bottom-1);
+  const [x2,y2]=point(left?n.right:n.left,n.bottom-1);
+  const middle=x1+(x2-x1)*.5;
+  paths.push('<path d="M '+x1+' '+y1+' C '+middle+' '+y1+' '+middle+' '+y2+' '+x2+' '+y2+'" stroke-width="'+(isRoot?4:1.7)+'"/>')
+ }
+ svg.setAttribute('viewBox','0 0 '+w+' '+h);svg.innerHTML=paths.join('')
+}
+function centerMapOn(element){
+ const viewport=$('mm-viewport');
+ if(!element?.getBoundingClientRect||!viewport?.getBoundingClientRect)return;
+ const r=element.getBoundingClientRect(),v=viewport.getBoundingClientRect();
+ viewport.scrollLeft+=(r.left+r.width/2)-(v.left+v.width/2);
+ viewport.scrollTop+=(r.top+r.height/2)-(v.top+v.height/2)
+}
+function centerMapRoot(){centerMapOn(page.querySelector('.mm-root'))}
+function setMapStyle(style){
+ if(style===mapStyle)return;
+ mapStyle=style;stopMapPan();drawMap();centerMapRoot();
+ for(const b of page.querySelectorAll('.mm-style-switch button'))b.setAttribute('aria-pressed',String(b.dataset.ol===(style==='lined'?'mmLined':'mmBoxed')))
+}
+// Right mouse button drags the scroll surface. Native wheel/touch/keyboard scrolling stays available.
+let mapPan=null;
+function stopMapPan(){
+ const p=mapPan;if(!p)return;
+ mapPan=null;p.viewport.classList.remove('mm-panning');
+ try{if(p.viewport.hasPointerCapture?.(p.pointer))p.viewport.releasePointerCapture(p.pointer)}catch{}
+}
+document.addEventListener('pointerdown',e=>{
+ const viewport=e.target?.closest?.('#mm-viewport');
+ if(!visible||subjectView!=='map'||!viewport||e.button!==2||e.pointerType&&e.pointerType!=='mouse')return;
+ stopMapPan();e.preventDefault();
+ mapPan={viewport,pointer:e.pointerId,x:e.clientX,y:e.clientY,left:viewport.scrollLeft,top:viewport.scrollTop};
+ viewport.classList.add('mm-panning');
+ try{viewport.setPointerCapture?.(e.pointerId)}catch{}
+});
+document.addEventListener('pointermove',e=>{
+ const p=mapPan;if(!p||p.pointer!==e.pointerId)return;
+ if(e.buttons!==undefined&&(e.buttons&2)===0||p.viewport.isConnected===false){stopMapPan();return}
+ e.preventDefault();p.viewport.scrollLeft=p.left+p.x-e.clientX;p.viewport.scrollTop=p.top+p.y-e.clientY
+});
+for(const event of ['pointerup','pointercancel','lostpointercapture'])document.addEventListener(event,e=>{if(mapPan?.pointer===e.pointerId)stopMapPan()});
+page.addEventListener('contextmenu',e=>{if(e.target.closest?.('#mm-viewport'))e.preventDefault()});
+window.addEventListener('blur',stopMapPan);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopMapPan()});
 function setMapZoom(value){
  mapZoom=Math.max(35,Math.min(150,Math.round(value)));
  const canvas=$('mm-canvas');if(canvas)canvas.style.zoom=mapZoom/100;
  const percent=$('mm-percent');if(percent)percent.textContent=mapZoom+'%';
  const out=page.querySelector('[data-ol="mmZoomOut"]'),inside=page.querySelector('[data-ol="mmZoomIn"]');
- if(out)out.disabled=mapZoom<=35;if(inside)inside.disabled=mapZoom>=150
+ if(out)out.disabled=mapZoom<=35;if(inside)inside.disabled=mapZoom>=150;drawLinedConnectors()
 }
 function fitMap(){
  const viewport=$('mm-viewport'),canvas=$('mm-canvas');if(!viewport||!canvas)return;
@@ -450,13 +539,18 @@ function fitMap(){
  const w=canvas.offsetWidth,h=canvas.offsetHeight;
  if(w&&h&&viewport.clientWidth&&viewport.clientHeight)setMapZoom(Math.min(100,(viewport.clientWidth-4)/w*100,(viewport.clientHeight-4)/h*100));
  else setMapZoom(100);
- viewport.scrollLeft=viewport.scrollTop=0
+ centerMapOn(canvas)
 }
 function drawMap(){
  const canvas=$('mm-canvas');if(!canvas||!doc())return;
  const viewport=$('mm-viewport'),left=viewport?.scrollLeft||0,top=viewport?.scrollTop||0;
- canvas.innerHTML=mapMarkup(doc(),query.trim().toLowerCase());setMapZoom(mapZoom);
+ disconnectMapObserver();stopMapPan();
+ const q=query.trim().toLowerCase();
+ canvas.innerHTML=mapStyle==='lined'?linedMarkup(doc(),q):mapMarkup(doc(),q);
+ viewport?.classList.toggle('mm-lined',mapStyle==='lined');setMapZoom(mapZoom);
  if(viewport){viewport.scrollLeft=left;viewport.scrollTop=top}
+ const tree=page.querySelector('.mm-lined-tree');
+ if(tree&&window.ResizeObserver){mapObserver=new ResizeObserver(drawLinedConnectors);mapObserver.observe(tree)}
 }
 function changeSubjectView(mode,focusId=''){
  if(subjectView===mode)return;
@@ -465,9 +559,12 @@ function changeSubjectView(mode,focusId=''){
 }
 function mapToggle(op,id){
  const r=doc()?.rows.find(x=>x.id===id);if(!r||op==='mmFold'&&query.trim())return;
+ const selector='[data-ol="'+op+'"][data-key="'+id+'"]',oldButton=page.querySelector(selector),oldRect=oldButton?.getBoundingClientRect();
  const field=op==='mmFold'?'fold':'done',before=r[field];active=id;r[field]=!r[field];
  if(!store())r[field]=before;
- drawMap();page.querySelector('[data-ol="'+op+'"][data-key="'+id+'"]')?.focus({preventScroll:true})
+ drawMap();const next=page.querySelector(selector),rect=next?.getBoundingClientRect(),viewport=$('mm-viewport');
+ if(oldRect&&rect&&viewport){viewport.scrollLeft+=rect.left-oldRect.left;viewport.scrollTop+=rect.top-oldRect.top}
+ next?.focus({preventScroll:true})
 }
 function mapEdit(id='',parentId=''){
  const owner=doc(),rows=owner.rows,existing=rows.find(r=>r.id===id),parent=rows.find(r=>r.id===parentId);
@@ -624,7 +721,7 @@ function searchDialog(){
   if(!h.r)return;
   const rows=doc().rows;let level=h.r.depth,changed=false;
   for(let i=rows.indexOf(h.r)-1;i>=0&&level;i--)if(rows[i].depth<level){changed ||= rows[i].fold;rows[i].fold=false;level=rows[i].depth}
-  if(changed)store();active=h.r.id;draw();if(subjectView==='map')page.querySelector('.mm-node[data-node=+active+]')?.scrollIntoView({block:'center',inline:'center'});else focus(active,h.note?'note':'text',0)
+  if(changed)store();active=h.r.id;draw();if(subjectView==='map')page.querySelector('.mm-node[data-node="'+active+'"]')?.scrollIntoView({block:'center',inline:'center'});else focus(active,h.note?'note':'text',0)
  }
  input.oninput=search;
  input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();openHit(hits[0])}};
@@ -651,6 +748,8 @@ document.addEventListener('click',e=>{
  else if(op==='mmFold'||op==='mmDone')mapToggle(op,id);
  else if(op==='mmEdit'||op==='mmAdd')mapEdit(op==='mmEdit'?id:'');
  else if(op==='mmFit')fitMap();
+ else if(op==='mmCenter')centerMapRoot();
+ else if(op==='mmBoxed'||op==='mmLined')setMapStyle(op==='mmLined'?'lined':'boxed');
  else if(op==='mmZoomIn'||op==='mmZoomOut'||op==='mmReset')setMapZoom(op==='mmReset'?100:mapZoom+(op==='mmZoomIn'?15:-15));
  else if(op==='drawer'){drawer=!drawer;page.querySelector('.ol-layout').classList.toggle('browsing',drawer);resize();page.scrollIntoView({block:'start'})}
  else if(['newTopic','editTopic','newSubject','editSubject'].includes(op))manage(op,id);
@@ -677,14 +776,14 @@ page.addEventListener('keydown',e=>{
  else if(el.dataset.field==='text'&&e.key==='Backspace'&&!r.text&&!r.note&&end(rows,i)===i+1)op=r.depth?'outdent':'delete';
  if(op){e.preventDefault();let pos=el.selectionStart;change(op,active,op==='insert'?[pos,el.selectionEnd]:null);if(op==='done')focus(active,el.dataset.field,pos)}
 });
-window.addEventListener('resize',()=>{if(visible)resize()});
+window.addEventListener('resize',()=>{if(visible){resize();drawLinedConnectors()}});
 let lastWidth=0;
 if(window.ResizeObserver)new ResizeObserver(entries=>{
  const w=entries[0].contentRect.width;
  if(visible&&lastWidth!==w){lastWidth=w;resize()}
 }).observe(page);
 window.lifeOutline={
- capture:()=>({tid,sid,active,query,noteId,drawer,subjectView,mapZoom}),
+ capture:()=>({tid,sid,active,query,noteId,drawer,subjectView,mapZoom,mapStyle}),
  restore(o){
   if(!o||!Object.hasOwn(topics(),o.tid))return;
   tid=o.tid;sid=Object.hasOwn(topic().subjects,o.sid)?o.sid:'';
@@ -693,10 +792,10 @@ window.lifeOutline={
    query=typeof o.query==='string'?o.query:'';
    noteId=doc().rows.some(r=>r.id===o.noteId)?o.noteId:''
   }
-  drawer=!!o.drawer;subjectView=o.subjectView==='map'?'map':'outline';mapZoom=Number.isFinite(o.mapZoom)?Math.min(150,Math.max(35,Math.round(o.mapZoom))):100
+  drawer=!!o.drawer;subjectView=o.subjectView==='map'?'map':'outline';mapZoom=Number.isFinite(o.mapZoom)?Math.min(150,Math.max(35,Math.round(o.mapZoom))):100;mapStyle=o.mapStyle==='lined'?'lined':'boxed'
  },
  show(on){
- if(!on){cancelBranch();finishTopicDrag(false);finishSubjectDrag(false)}nav.hidden=page.hidden=!on;$('mode-outline').classList.toggle('selected',on);
+ if(!on){cancelBranch();finishTopicDrag(false);finishSubjectDrag(false);stopMapPan();disconnectMapObserver()}nav.hidden=page.hidden=!on;$('mode-outline').classList.toggle('selected',on);
  let refresh=!visible||state!==previous;visible=on;
  if(on&&refresh){
   const el=document.activeElement,field=el?.dataset?.field,pos=field?el.selectionStart:0,id=active;

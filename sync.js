@@ -3,6 +3,7 @@
 const META='lt31-file-sync', DB='lt31-folder-handle', FORMAT='life-tracker-file-revision-1', PREFIX='life-tracker-rev-';
 // BEGIN APP RELEASES: newest first. This is the app release version, not the data schema.
 const APP_RELEASES=[
+ {version:'6.9',title:'Lined mind map and mouse panning',changes:['Hold the right mouse button and drag to pan either mind map style.','Switch between Boxed and two-sided Lined mind maps with curved connectors, text labels and folded descendant counts.']},
  {version:'6.8',title:'Mind map subject view',changes:['Switch subjects between the existing Outline and a lightweight connected Mind Map.','Fold branches, zoom and fit the map, search nodes, edit notes and completion, and add child nodes using the same synchronized outline data.']},
  {version:'6.7',title:'Supabase status and subject transfers',changes:['A status icon shows offline, cloud issues, pending checks and confirmed synchronization.','Move a subject to another topic without losing its nested outline, notes or completion marks.']},
  {version:'6.6',title:'Nest outline branches by dragging',changes:['Drag the grip beside a bullet onto another bullet to move the whole branch underneath it.']},
