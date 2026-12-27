@@ -3,6 +3,7 @@
 const META='lt31-file-sync', DB='lt31-folder-handle', FORMAT='life-tracker-file-revision-1', PREFIX='life-tracker-rev-';
 // BEGIN APP RELEASES: newest first. This is the app release version, not the data schema.
 const APP_RELEASES=[
+ {version:'7.1',title:'Compact mind map workspace',changes:['Topic and subject appear in a single breadcrumb heading.','View, zoom and style controls share a compact toolbar with search and fold controls aligned to the right.','The mind map takes the remaining browser height, with responsive wrapping on narrower screens.']},
  {version:'7.0',title:'Clickable website links in Outliner and Mind Maps',changes:['Web addresses in nodes automatically become clearly marked clickable links in both Mind Map styles.','Open URLs in a new browser tab; use the separate edit control to update linked nodes.','Outline bullets and notes display clickable links beneath the editable text. Existing records, offline workflow and Supabase schema are unchanged.']},
  {version:'6.9.1',title:'Full-width collapsed workspace',changes:['Collapsing the desktop sidebar removes its grid column and the centered workspace width limit.','The Outliner and mind map use all available browser width, including wide monitors.']},
  {version:'6.9',title:'Lined mind map and mouse panning',changes:['Hold the right mouse button and drag to pan either mind map style.','Switch between Boxed and two-sided Lined mind maps with curved connectors, text labels and folded descendant counts.']},

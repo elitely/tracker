@@ -188,3 +188,38 @@
 .mm-lined-tree .mm-left .mm-node .mm-label.mm-link-label{text-align:right}
 .mm-lined-tree .mm-node .mm-edit-link{width:22px;flex-basis:22px;height:24px;margin-bottom:2px}
 @media(max-width:800px){.mm-node .mm-edit-link,.mm-lined-tree .mm-node .mm-edit-link{width:32px;flex-basis:32px;height:32px}}
+
+/* Compact subject header and single-row controls on wide workspaces. */
+.ol-title .ol-subject-heading{font-size:1.37em;line-height:1.3;margin:3px 0 6px;min-width:0;overflow-wrap:anywhere}
+.ol-topic-name{font-weight:500;color:var(--muted);font-size:.80em}
+.ol-path-separator{font-size:.85em;font-weight:400;color:var(--muted)}
+.ol-subject-name{font-weight:650}
+.ol-title>button{flex:none;padding:3px 8px}
+.ol-compact-toolbar{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:5px 8px;margin-bottom:8px;min-width:0}
+.ol-control-left,.ol-control-right{display:flex;align-items:center;gap:5px;min-width:0}
+.ol-control-left{flex:0 1 auto;flex-wrap:wrap;max-width:100%}
+.ol-control-right{flex:1 1 230px;justify-content:flex-end;margin-left:auto;flex-wrap:wrap}
+.ol-control-right #ol-find{flex:1 1 100px;width:auto;min-width:90px;max-width:245px;padding:6px 8px;height:32px}
+.ol-control-right button{flex:none;white-space:nowrap;padding:5px 7px;min-height:30px}
+.ol-compact-toolbar .ol-view-switch button{padding:5px 8px;min-height:30px}
+.ol-compact-toolbar .mm-toolbar{justify-content:flex-start;flex:0 1 auto;min-width:0;gap:4px;margin:0}
+.ol-compact-toolbar .mm-toolbar button{min-height:30px;padding:5px 8px}
+.ol-compact-toolbar .mm-zoom-group{gap:2px}
+.ol-map-paper .ol-compact-toolbar{margin-bottom:6px;flex:none}
+.ol-map-paper .ol-title{flex:none}
+/* Use the full usable viewport, rather than a fixed 65% canvas height. Wrapping
+   toolbar rows reduce the available canvas naturally, without overlapping it. */
+.shell:has(#outline-page:not([hidden]) .ol-map-layout)>.main{padding-top:8px;padding-bottom:8px}
+.ol-layout.ol-map-layout{height:calc(100dvh - 16px);min-height:390px;grid-template-rows:minmax(0,1fr)}
+.ol-map-layout .ol-doc{min-height:0}
+.ol-map-layout .ol-top{flex:none;padding:2px 0 6px}
+.ol-map-layout .ol-map-paper{display:flex;flex-direction:column;flex:1;min-height:0;margin:6px 0 0;max-width:none}
+.ol-map-layout #mm-viewport{flex:1 1 240px;height:auto;min-height:240px;max-height:none}
+@media(max-width:800px){
+ .ol-map-layout .ol-doc{height:100%;min-height:0}
+ .ol-control-left,.ol-control-right{max-width:100%}
+ .ol-control-right{flex-basis:100%}
+ .ol-control-right #ol-find{max-width:none;font-size:16px;min-height:36px}
+ .ol-compact-toolbar .mm-toolbar button,.ol-compact-toolbar .ol-view-switch button,.ol-control-right button{min-height:34px}
+ .ol-map-layout #mm-viewport{min-height:220px;flex-basis:220px}
+}
