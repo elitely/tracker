@@ -2,6 +2,7 @@
 (()=>{
 const nav=$('outline-nav'),page=$('outline-page'),dialog=$('editor');
 let tid='',sid='',active='',drawer=false,visible=false,previous=null,query='',noteId='',saved=true,subjectView='outline',mapZoom=100,mapStyle='boxed';
+let branchClipboard=null; // In-app clipboard, survives switching subjects; never deletes until a successful paste.
 const topics=()=>state.outlines,topic=()=>topics()[tid],doc=()=>topic()?.subjects[sid]||topic();
 const ordered=m=>Object.values(m).sort((a,b)=>a.created.localeCompare(b.created)||a.id.localeCompare(b.id));
 const row=(depth=0,text='')=>({id:uid(),depth,text,note:'',done:false,fold:false});
@@ -394,7 +395,7 @@ function paint(){
  <div class="ol-title"><h1 class="ol-subject-heading"><span class="ol-topic-name">${esc(t.name)}</span><span class="ol-path-separator" aria-hidden="true"> › </span><span class="ol-subject-name">${esc(d.name)}</span></h1>${button(sid?'editSubject':'editTopic','⋯','Edit subject',d.id)}</div>
  <div class="ol-tools ol-compact-toolbar">
  <div class="ol-control-left"><div class="ol-view-switch" role="group" aria-label="Subject view"><button type="button" data-ol="viewOutline" aria-pressed="${subjectView==='outline'}">Outline</button><button type="button" data-ol="viewMap" aria-pressed="${subjectView==='map'}">Mind Map</button></div>
- ${subjectView==='map'?`<div class="mm-toolbar" role="toolbar" aria-label="Mind map tools"><div class="mm-zoom-group">${button('mmZoomOut','−','Zoom out')}${button('mmReset','<span id="mm-percent">'+mapZoom+'%</span>','Reset zoom to 100%')}${button('mmZoomIn','+','Zoom in')}${button('mmFit','Fit','Fit map to view')}</div><div class="ol-view-switch mm-style-switch" role="group" aria-label="Mind map style"><button type="button" data-ol="mmBoxed" aria-pressed="${mapStyle==='boxed'}">Boxed</button><button type="button" data-ol="mmLined" aria-pressed="${mapStyle==='lined'}">Lined</button></div>${button('mmCenter','Center','Center on subject')}${button('mmAdd','＋ Node','Add a top-level node','','mm-add')}</div>`:''}</div>
+ ${subjectView==='map'?`<div class="mm-toolbar" role="toolbar" aria-label="Mind map tools"><div class="mm-zoom-group">${button('mmZoomOut','−','Zoom out')}${button('mmReset','<span id="mm-percent">'+mapZoom+'%</span>','Reset zoom to 100%')}${button('mmZoomIn','+','Zoom in')}${button('mmFit','Fit','Fit map to view')}</div><div class="ol-view-switch mm-style-switch" role="group" aria-label="Mind map style"><button type="button" data-ol="mmBoxed" aria-pressed="${mapStyle==='boxed'}">Boxed</button><button type="button" data-ol="mmLined" aria-pressed="${mapStyle==='lined'}">Lined</button></div>${button('mmCenter','Center','Center on subject')}${button('mmAdd','＋ Node','Add a top-level node','','mm-add')}${branchClipboard?button('mmPasteRoot','Paste at root','Paste the clipboard branch as a top-level node'):''}${branchClipboard?button('mmClearClipboard','×','Clear branch clipboard','','mm-clipboard-clear'):''}</div>`:''}</div>
  <div class="ol-control-right"><input type="search" id="ol-find" aria-label="Search this outline" placeholder="${subjectView==='map'?'Find in mind map':'Find in outline'}" value="${esc(query)}">${button('expand','Expand all','Expand all branches')}${button('collapse','Fold all','Fold all branches')}</div></div>
  ${subjectView==='map'?`<div id="mm-viewport" tabindex="0" aria-label="Mind map. Hold the right mouse button and drag to pan, or scroll to explore." title="Hold the right mouse button and drag to move the mind map"><div id="mm-pan-stage"><div id="mm-canvas"></div></div></div>`:`<div id="ol-rows"></div>${button('add','＋ Add bullet','Add a top-level bullet','','ol-add')}`}
  </div>${subjectView==='outline'?`<div class="ol-bar" role="toolbar" aria-label="Bullet actions">${[['insert','＋','New bullet'],['outdent','⇤','Outdent'],['indent','⇥','Indent'],['up','↑','Move up'],['down','↓','Move down'],['done','✓','Toggle complete'],['note','✎','Edit note'],['delete','×','Delete branch']].map(a=>button(...a)).join('')}</div>`:''}`}</div></div>`;
@@ -616,12 +617,68 @@ function mapToggle(op,id){
  if(oldRect&&rect&&viewport){viewport.scrollLeft+=rect.left-oldRect.left;viewport.scrollTop+=rect.top-oldRect.top}
  next?.focus({preventScroll:true})
 }
+function copyBranch(id,cut){
+ const rows=doc()?.rows,i=rows?.findIndex(r=>r.id===id)??-1;
+ if(!sid||i<0)return false;
+ const part=rows.slice(i,end(rows,i)).map(r=>({...r}));
+ branchClipboard={cut,tid,sid,id,part};
+ notify((cut?'Ready to move':'Copied')+' '+part.length+' node'+(part.length===1?'':'s')+'. Open another node and choose Paste as child.');
+ return true
+}
+function sameBranch(a,b){
+ return a.length===b.length&&a.every((r,i)=>['id','depth','text','note','done','fold'].every(k=>r[k]===b[i][k]))
+}
+function pasteBranch(parentId=''){
+ const clip=branchClipboard,target=doc();
+ if(!clip||!sid||!target)return false;
+ const targetRows=target.rows,parent=parentId?targetRows.find(r=>r.id===parentId):null;
+ if(parentId&&!parent)return false;
+ let source=null,sourceRows=null,start=-1,part=clip.part;
+ if(clip.cut){
+  source=topics()[clip.tid]?.subjects[clip.sid];
+  sourceRows=source?.rows;start=sourceRows?.findIndex(r=>r.id===clip.id)??-1;
+  if(start<0||!sameBranch(sourceRows.slice(start,end(sourceRows,start)),clip.part)){
+   notify('The cut branch has changed or is missing. Cut it again before moving it.',true);return false
+  }
+  if(source===target&&part.some(r=>r.id===parentId)){notify('Cannot move a branch inside itself.',true);return false}
+ }
+ const base=part[0].depth,depth=parent?parent.depth+1:0;
+ const oldTarget=target.rows,oldSource=source?.rows;
+ const remainder=source===target?targetRows.filter((r,i)=>i<start||i>=start+part.length):targetRows;
+ const next=remainder.map(r=>({...r}));
+ const used=new Set(next.map(r=>r.id));
+ if(clip.cut&&part.some(r=>used.has(r.id))){notify('The destination already contains one of these node IDs. Nothing moved.',true);return false}
+ const inserted=part.map(r=>({...r,id:clip.cut?r.id:uid(),depth:r.depth-base+depth}));
+ const i=parent?next.findIndex(r=>r.id===parentId):-1;
+ if(parent&&i<0)return false;
+ if(parent){
+  next[i].fold=false;
+  let level=next[i].depth;
+  for(let j=i-1;j>=0&&level;j--)if(next[j].depth<level){next[j].fold=false;level=next[j].depth}
+ }
+ next.splice(parent?end(next,i):next.length,0,...inserted);
+ target.rows=next;
+ if(source&&source!==target)source.rows=sourceRows.filter((r,i)=>i<start||i>=start+part.length);
+ if(!store()){
+  target.rows=oldTarget;if(source&&source!==target)source.rows=oldSource;
+  return false
+ }
+ if(clip.cut)branchClipboard=null;
+ active=inserted[0].id;query='';
+ notify((clip.cut?'Moved ':'Pasted ')+inserted.length+' node'+(inserted.length===1?'':'s')+'.');
+ return true
+}
 function mapEdit(id='',parentId=''){
  const owner=doc(),rows=owner.rows,existing=rows.find(r=>r.id===id),parent=rows.find(r=>r.id===parentId);
  if(id&&!existing||parentId&&!parent)return;
- openDialog(dialog,head(existing?'Edit node':parent?'Add child node':'Add node')+`<form class="modalbody" id="mm-edit-form"><label for="mm-text">Node text</label><textarea id="mm-text" rows="4" placeholder="Write an idea…">${esc(existing?.text||'')}</textarea><label for="mm-note" style="margin-top:12px">Note</label><textarea id="mm-note" rows="4" placeholder="Optional note">${esc(existing?.note||'')}</textarea><label style="display:flex;align-items:center;gap:8px;margin-top:12px"><input type="checkbox" id="mm-done" ${existing?.done?'checked':''}> Completed</label><div class="footer">${existing?'<button type="button" id="mm-open-outline">Open in Outline</button><button type="button" id="mm-child">Add child</button>':''}<button class="primary">Save</button></div></form>`);
- $('mm-text').focus();
+ openDialog(dialog,head(existing?'Edit node':parent?'Add child node':'Add node')+`<form class="modalbody" id="mm-edit-form"><label for="mm-text">Node text</label><textarea id="mm-text" rows="4" placeholder="Write an idea…">${esc(existing?.text||'')}</textarea><div class="note-tools" style="margin-top:12px"><label for="mm-note">Note</label><button type="button" id="mm-date">Insert today’s date</button></div><textarea id="mm-note" rows="4" placeholder="Optional note">${esc(existing?.note||'')}</textarea><label style="display:flex;align-items:center;gap:8px;margin-top:12px"><input type="checkbox" id="mm-done" ${existing?.done?'checked':''}> Completed</label>${existing?'<div class="mm-transfer-actions"><button type="button" id="mm-copy">Copy branch</button><button type="button" id="mm-cut">Cut branch</button>'+(branchClipboard?'<button type="button" id="mm-paste">Paste as child</button>':'')+'</div>':''}<div class="footer">${existing?'<button type="button" id="mm-open-outline">Open in Outline</button><button type="button" id="mm-child">Add child</button>':''}<button class="primary">Save</button></div></form>`);
+ noteAtTop($('mm-note'),!!existing);if(!existing)$('mm-text').focus();
+ $('mm-date').onclick=()=>insertNoteDate($('mm-note'));
  if(existing){
+  const unchanged=()=>{if(doc()!==owner||owner.rows!==rows||!rows.includes(existing)){notify('The node changed. Reopen it before transferring.',true);return false}if($('mm-text').value!==existing.text||$('mm-note').value!==existing.note||$('mm-done').checked!==existing.done){notify('Save your node changes before transferring a branch.');return false}return true};
+  $('mm-copy').onclick=()=>{if(unchanged()&&copyBranch(existing.id,false)){dialog.close();paint()}};
+  $('mm-cut').onclick=()=>{if(unchanged()&&copyBranch(existing.id,true)){dialog.close();paint()}};
+  if(branchClipboard)$('mm-paste').onclick=()=>{if(unchanged()&&pasteBranch(existing.id)){dialog.close();paint();centerMapOn(page.querySelector('.mm-node[data-node="'+active+'"]'))}};
   $('mm-open-outline').onclick=()=>{
    let level=existing.depth,changed=false;
    for(let i=rows.indexOf(existing)-1;i>=0&&level;i--)if(rows[i].depth<level){changed ||= rows[i].fold;rows[i].fold=false;level=rows[i].depth}
@@ -655,10 +712,10 @@ function draw(){
   ${branch?button('fold',r.fold&&!q?'▸':'▾',r.fold?'Expand':'Collapse',r.id,'ol-fold'):'<span></span>'}
   ${button('done',r.done?'✓':'●',r.done?'Mark unfinished':'Mark complete',r.id,'ol-dot')}
   <div><textarea rows="1" aria-label="Bullet ${i+1}" data-field="text" placeholder="Write an idea…">${esc(r.text)}</textarea>
-  ${r.note||noteId===r.id?'<textarea rows="1" aria-label="Bullet note" data-field="note" placeholder="Add a note…">'+esc(r.note)+'</textarea>':''}<div class="ol-web-links">${outlineWebsiteLinks(r)}</div></div></div>`
+  ${r.note||noteId===r.id?button('outlineNoteDate','Insert today’s date','Insert local date in this bullet note',r.id,'ol-note-date')+'<textarea rows="1" aria-label="Bullet note" data-field="note" placeholder="Add a note…">'+esc(r.note)+'</textarea>':''}<div class="ol-web-links">${outlineWebsiteLinks(r)}</div></div></div>`
  }
  $('ol-rows').innerHTML=html||(q?'<p class="muted">No matching bullets</p>':'');
- resize();if(!found)active=first;highlight()
+ resize();page.querySelectorAll('textarea[data-field="note"]').forEach(el=>noteAtTop(el,false));if(!found)active=first;highlight()
 }
 function fit(el){el.style.height='auto';el.style.height=el.scrollHeight+2+'px'}
 function resize(){page.querySelectorAll('textarea[data-field]').forEach(fit)}
@@ -671,7 +728,7 @@ function highlight(){
 }
 function focus(id,field='text',pos){
  const el=page.querySelector('[data-node="'+id+'"] [data-field="'+field+'"]');if(!el)return;
- el.focus({preventScroll:true});let at=pos??el.value.length;el.setSelectionRange(at,at);el.scrollIntoView({block:'nearest'})
+ el.focus({preventScroll:true});let at=pos??(field==='note'?0:el.value.length);if(field==='note'&&at===0)el.scrollTop=0;el.setSelectionRange(at,at);el.scrollIntoView({block:'nearest'})
 }
 function change(op,id=active,split){
  const rows=doc().rows,i=rows.findIndex(r=>r.id===id),r=rows[i];
@@ -905,6 +962,14 @@ document.addEventListener('click',e=>{
  else if(op==='viewOutline'||op==='viewMap')changeSubjectView(op==='viewMap'?'map':'outline');
  else if(op==='mmFold'||op==='mmDone')mapToggle(op,id);
  else if(op==='mmEdit'||op==='mmAdd')mapEdit(op==='mmEdit'?id:'');
+ else if(op==='mmPasteRoot'){if(pasteBranch()){paint();centerMapOn(page.querySelector('.mm-node[data-node="'+active+'"]'))}}
+ else if(op==='mmClearClipboard'){branchClipboard=null;paint();notify('Branch clipboard cleared.')}
+ else if(op==='outlineNoteDate'){
+  const el=page.querySelector('[data-node="'+id+'"] [data-field="note"]');
+  if(insertNoteDate(el)){
+   const r=doc().rows.find(r=>r.id===id);if(r){r.note=el.value;fit(el);const links=el.closest('.ol-row')?.querySelector('.ol-web-links');if(links)links.innerHTML=outlineWebsiteLinks(r);store()}
+  }
+ }
  else if(op==='mmFit')fitMap();
  else if(op==='mmCenter')centerMapRoot();
  else if(op==='mmBoxed'||op==='mmLined')setMapStyle(op==='mmLined'?'lined':'boxed');

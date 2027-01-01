@@ -230,3 +230,7 @@
 .ol-import-preview-row{padding:2px 0 2px calc(var(--import-depth)*12px);white-space:pre-wrap;overflow-wrap:anywhere}
 #ol-import-source{resize:vertical;min-height:90px}
 #ol-import-confirm:disabled{opacity:.45;cursor:default}
+
+/* V7.3 — compact branch actions and dated inline notes. */
+.mm-transfer-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:14px}.mm-transfer-actions button{min-height:34px}.ol-note-date{font-size:.78em;color:var(--blue-dark);padding:3px 6px;margin:3px 0;border:1px solid var(--line);border-radius:5px}.ol-note-date:hover{background:var(--select)}
+@media(max-width:800px){.mm-transfer-actions button,.ol-note-date{min-height:40px}}

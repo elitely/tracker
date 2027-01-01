@@ -3,6 +3,7 @@
 const META='lt31-file-sync', DB='lt31-folder-handle', FORMAT='life-tracker-file-revision-1', PREFIX='life-tracker-rev-';
 // BEGIN APP RELEASES: newest first. This is the app release version, not the data schema.
 const APP_RELEASES=[
+ {version:'7.3',title:'Mind map branch transfers and dated notes',changes:['Copy or cut a complete branch and paste it under a node in another subject, or at the mind map root.','Cut removes the original only after successful paste; copy retains notes, child branches and completion marks with new IDs.','Every note editor starts at the top and offers Insert today’s date.']},
  {version:'7.2',title:'XMind Markdown importer',changes:['Import Markdown files or pasted outlines as new subjects under an existing or new topic.','Preserves heading hierarchy, indented lists, notes, checkbox completion and website text; preview before importing.','Imported outlines work in both mind map styles and synchronize using the existing schema.']},
  {version:'7.1.1',title:'Reduced Outliner panel gap',changes:['Reduced the desktop space between Subjects and the main workspace to 4 pixels.','Aligned the Outline and Mind Map content with the panel divider to reclaim horizontal space.']},
  {version:'7.1',title:'Compact mind map workspace',changes:['Topic and subject appear in a single breadcrumb heading.','View, zoom and style controls share a compact toolbar with search and fold controls aligned to the right.','The mind map takes the remaining browser height, with responsive wrapping on narrower screens.']},
